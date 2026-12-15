@@ -1,0 +1,34 @@
+{
+  "name": "eap-agent-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "企业级 Agent 管理平台（微服务 + 双引擎 + 统一运营管理）",
+  "workspaces": [
+    "web/admin-console",
+    "web/agentops-console"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,admin,ops -c blue,cyan,magenta \"npm run dev:api\" \"npm run dev:admin\" \"npm run dev:ops\"",
+    "dev:api": "powershell -NoProfile -ExecutionPolicy Bypass -File backend/run.ps1",
+    "dev:admin": "npm run dev -w admin-console",
+    "dev:ops": "npm run dev -w agentops-console",
+    "build": "npm run build -w admin-console && npm run build -w agentops-console",
+    "start": "powershell -NoProfile -ExecutionPolicy Bypass -File backend/run.ps1",
+    "test": "npm run test:api",
+    "test:api": "cd backend && python -m pytest",
+    "test:perf": "python tests/performance/load_test.py",
+    "api:export": "cd backend && python scripts/export_openapi.py",
+    "db:partitions": "cd backend && python scripts/maintain_partitions.py",
+    "sbom:generate": "python backend/scripts/generate_sbom.py",
+    "helm:template": "helm template eap deploy/helm/eap-platform",
+    "docker:up": "docker compose -f deploy/docker-compose.yml up -d --build",
+    "docker:down": "docker compose -f deploy/docker-compose.yml down",
+    "db:up": "docker compose -f deploy/docker-compose.yml up -d postgres",
+    "db:down": "docker compose -f deploy/docker-compose.yml stop postgres",
+    "k8s:apply": "kubectl apply -k deploy/k8s",
+    "k8s:delete": "kubectl delete -k deploy/k8s"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

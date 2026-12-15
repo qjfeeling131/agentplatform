@@ -1,0 +1,145 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: 变更检测
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      web: ${{ steps.filter.outputs.web }}
+      deploy: ${{ steps.filter.outputs.deploy }}
+      contract: ${{ steps.filter.outputs.contract }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'database/**'
+              - 'shared/**'
+            web:
+              - 'web/**'
+              - 'package.json'
+              - 'package-lock.json'
+            deploy:
+              - 'deploy/**'
+            contract:
+              - 'backend/services/**'
+              - 'backend/runtimes/**'
+              - 'backend/eap_platform/**'
+              - 'docs/api/**'
+
+  contract:
+    name: OpenAPI 契约校验
+    needs: changes
+    if: needs.changes.outputs.contract == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r backend/requirements.txt pyyaml
+      - name: 重新导出契约并校验无漂移
+        working-directory: backend
+        run: |
+          python scripts/export_openapi.py --out ../docs/api/openapi
+          cd .. && git diff --exit-code docs/api/openapi
+
+  backend:
+    name: 后端测试（含 RLS / 双引擎 / SSE）
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r backend/requirements.txt
+      - name: 启动 PostgreSQL 16
+        run: |
+          docker run -d --name eap-pg -p 5433:5432 \
+            -e POSTGRES_PASSWORD=postgres123 -e POSTGRES_DB=postgres postgres:16-alpine
+          for i in $(seq 1 60); do
+            docker exec eap-pg pg_isready -U postgres -d postgres && break
+            sleep 1
+          done
+      - name: 创建应用数据库账号（非超级用户，避免绕过 RLS）
+        run: |
+          docker exec eap-pg psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE eap LOGIN CREATEDB PASSWORD 'eap123456';"
+      - name: pytest
+        working-directory: backend
+        env:
+          EAP_TEST_PG_HOST: 127.0.0.1
+          EAP_TEST_PG_PORT: '5433'
+          EAP_TEST_PG_USER: eap
+          EAP_TEST_PG_PASSWORD: eap123456
+        run: python -m pytest -q
+      - name: 失败日志
+        if: failure()
+        run: docker logs --tail 100 eap-pg
+
+  web:
+    name: 前端构建
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  images:
+    name: 镜像构建
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true' || needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 后端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: false
+          tags: eap-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 管理控制台镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/web/admin.Dockerfile
+          push: false
+          tags: eap-admin-console:ci
+          cache-from: type=gha
+      - name: 运营控制台镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/web/agentops.Dockerfile
+          push: false
+          tags: eap-agentops-console:ci
+          cache-from: type=gha

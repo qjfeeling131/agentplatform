@@ -1,0 +1,9 @@
+# APISIX 独立（Standalone）模式配置：K8s / Compose 内均可直接挂载使用
+apisix:
+  node_listen: 9080
+  enable_ipv6: false
+  enable_admin: false
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: yaml

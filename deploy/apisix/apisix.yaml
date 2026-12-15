@@ -1,0 +1,42 @@
+routes:
+  - id: iam
+    uri: /api/v1/iam/*
+    upstream: {type: roundrobin, nodes: {"iam:5201": 1}}
+  - id: user
+    uri: /api/v1/users/*
+    upstream: {type: roundrobin, nodes: {"user:5202": 1}}
+  - id: tenant
+    uri: /api/v1/tenants/*
+    upstream: {type: roundrobin, nodes: {"tenant:5203": 1}}
+  - id: file
+    uri: /api/v1/files/*
+    upstream: {type: roundrobin, nodes: {"file:5204": 1}}
+  - id: notification
+    uri: /api/v1/notifications/*
+    upstream: {type: roundrobin, nodes: {"notification:5205": 1}}
+  - id: audit
+    uri: /api/v1/audits/*
+    upstream: {type: roundrobin, nodes: {"audit:5206": 1}}
+  - id: agent-registry
+    uri: /api/v1/agent-registry/*
+    upstream: {type: roundrobin, nodes: {"agent-registry:5211": 1}}
+  - id: agent-lifecycle
+    uri: /api/v1/agent-lifecycle/*
+    upstream: {type: roundrobin, nodes: {"agent-lifecycle:5212": 1}}
+  - id: agent-execution
+    uri: /api/v1/agent-execution/*
+    upstream: {type: roundrobin, nodes: {"agent-execution:5213": 1}}
+    plugins:
+      proxy-read-timeout: 3600
+      proxy-send-timeout: 3600
+  - id: agentops
+    uri: /api/v1/agentops/*
+    upstream: {type: roundrobin, nodes: {"agentops:5214": 1}}
+  - id: release-manager
+    uri: /api/v1/release-manager/*
+    upstream: {type: roundrobin, nodes: {"release-manager:5215": 1}}
+  - id: gateway-fallback
+    uri: /api/v1/*
+    priority: -1
+    upstream: {type: roundrobin, nodes: {"gateway:3000": 1}}
+#END

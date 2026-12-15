@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-console
+  namespace: eap
+  labels:
+    app: admin-console
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: admin-console
+  template:
+    metadata:
+      labels:
+        app: admin-console
+    spec:
+      containers:
+        - name: web
+          image: eap-admin-console:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: {path: /, port: 80}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin-console
+  namespace: eap
+spec:
+  selector:
+    app: admin-console
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentops-console
+  namespace: eap
+  labels:
+    app: agentops-console
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agentops-console
+  template:
+    metadata:
+      labels:
+        app: agentops-console
+    spec:
+      containers:
+        - name: web
+          image: eap-agentops-console:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: {path: /, port: 80}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentops-console
+  namespace: eap
+spec:
+  selector:
+    app: agentops-console
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80

@@ -1,0 +1,278 @@
+name: eap
+
+x-backend: &backend
+  image: eap-backend:latest
+  build:
+    context: ..
+    dockerfile: backend/Dockerfile
+  restart: unless-stopped
+  environment: &backend-env
+    EAP_PG_HOST: postgres
+    EAP_PG_PORT: "5432"
+    EAP_PG_USER: eap
+    EAP_PG_PASSWORD: ${EAP_PG_PASSWORD:-eap123456}
+    EAP_PG_MAINTENANCE_DB: postgres
+    EAP_IAM_URL: http://iam:5201
+    EAP_USER_URL: http://user:5202
+    EAP_TENANT_URL: http://tenant:5203
+    EAP_FILE_URL: http://file:5204
+    EAP_NOTIFICATION_URL: http://notification:5205
+    EAP_AUDIT_URL: http://audit:5206
+    EAP_AGENT_REGISTRY_URL: http://agent-registry:5211
+    EAP_AGENT_LIFECYCLE_URL: http://agent-lifecycle:5212
+    EAP_AGENT_EXECUTION_URL: http://agent-execution:5213
+    EAP_AGENTOPS_URL: http://agentops:5214
+    EAP_RELEASE_MANAGER_URL: http://release-manager:5215
+    EAP_DSH_ADAPTER_URL: http://dsh-adapter:5221
+    EAP_LANGGRAPH_ADAPTER_URL: http://langgraph-adapter:5222
+    JWT_SECRET: ${JWT_SECRET:-eap-local-jwt-secret}
+    EAP_INTERNAL_TOKEN: ${EAP_INTERNAL_TOKEN:-eap-local-internal-token}
+    EAP_DEMO_PASSWORD: ${EAP_DEMO_PASSWORD:-eap123456}
+    EAP_GATEWAY_RATE_LIMIT: ${EAP_GATEWAY_RATE_LIMIT:-600}
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks:
+    - eap
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${EAP_PG_SUPER_PASSWORD:-postgres123}
+      POSTGRES_DB: postgres
+      EAP_PG_PASSWORD: ${EAP_PG_PASSWORD:-eap123456}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - eap
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  iam:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.iam.main:app", "--host", "0.0.0.0", "--port", "5201"]
+    healthcheck: &healthcheck
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5201/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  user:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.user.main:app", "--host", "0.0.0.0", "--port", "5202"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5202/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  tenant:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.tenant.main:app", "--host", "0.0.0.0", "--port", "5203"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5203/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  file:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.file.main:app", "--host", "0.0.0.0", "--port", "5204"]
+    environment:
+      <<: *backend-env
+      EAP_FILE_DIR: /data/files
+    volumes:
+      - file-data:/data/files
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5204/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  notification:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.notification.main:app", "--host", "0.0.0.0", "--port", "5205"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5205/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  audit:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.audit.main:app", "--host", "0.0.0.0", "--port", "5206"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5206/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  agent-registry:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.agent_registry.main:app", "--host", "0.0.0.0", "--port", "5211"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5211/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  agent-lifecycle:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.agent_lifecycle.main:app", "--host", "0.0.0.0", "--port", "5212"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5212/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  agent-execution:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.agent_execution.main:app", "--host", "0.0.0.0", "--port", "5213"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5213/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  agentops:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.agentops.main:app", "--host", "0.0.0.0", "--port", "5214"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5214/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  release-manager:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.release_manager.main:app", "--host", "0.0.0.0", "--port", "5215"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5215/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  dsh-adapter:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "runtimes.dsh_adapter.main:app", "--host", "0.0.0.0", "--port", "5221"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5221/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  langgraph-adapter:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "runtimes.langgraph_adapter.main:app", "--host", "0.0.0.0", "--port", "5222"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5222/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  gateway:
+    <<: *backend
+    command: ["python", "-m", "uvicorn", "services.gateway.main:app", "--host", "0.0.0.0", "--port", "3000"]
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      iam:
+        condition: service_healthy
+      user:
+        condition: service_healthy
+      tenant:
+        condition: service_healthy
+      agent-registry:
+        condition: service_healthy
+      agent-execution:
+        condition: service_healthy
+      agentops:
+        condition: service_healthy
+      release-manager:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  admin-console:
+    build:
+      context: ..
+      dockerfile: deploy/web/admin.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - eap
+
+  agentops-console:
+    build:
+      context: ..
+      dockerfile: deploy/web/agentops.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - eap
+
+  # 可观测性：默认不启动，使用 docker compose --profile observability up -d
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    profiles: ["observability"]
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9091}:9090"
+    depends_on:
+      gateway:
+        condition: service_started
+    networks:
+      - eap
+
+networks:
+  eap:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  file-data:
+  prometheus-data:

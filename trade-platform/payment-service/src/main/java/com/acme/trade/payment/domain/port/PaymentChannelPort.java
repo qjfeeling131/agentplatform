@@ -1,0 +1,31 @@
+package com.acme.trade.payment.domain.port;
+
+import java.util.Map;
+
+/**
+ * 支付渠道适配端口。
+ *
+ * <p>实现位于基础设施层（微信/支付宝/Mock），领域与用例层只依赖本接口，
+ * 因此可以在无渠道 SDK 的环境下完成全链路测试。</p>
+ */
+public interface PaymentChannelPort {
+
+    /**
+     * 渠道编码，如 WECHAT_PAY / ALIPAY / MOCK。
+     */
+    String channelCode();
+
+    ChannelPayResult pay(ChannelPayRequest request, Map<String, String> credentials);
+
+    ChannelRefundResult refund(ChannelRefundRequest request, Map<String, String> credentials);
+
+    /**
+     * 解析通知报文（未验签，仅用于提取商户与单号），随后必须调用验签。
+     */
+    ChannelNotification parseNotification(String rawBody);
+
+    /**
+     * 验签，失败必须抛出 {@link com.acme.trade.shared.error.BusinessException}（SIGNATURE_INVALID）。
+     */
+    void verifyNotification(String rawBody, Map<String, String> headers, Map<String, String> credentials);
+}

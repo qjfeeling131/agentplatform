@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    platform: eap
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: gateway
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["gateway:3000"]
+
+  - job_name: eap-public-services
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "iam:5201"
+          - "user:5202"
+          - "tenant:5203"
+          - "file:5204"
+          - "notification:5205"
+          - "audit:5206"
+
+  - job_name: eap-agent-services
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "agent-registry:5211"
+          - "agent-lifecycle:5212"
+          - "agent-execution:5213"
+          - "agentops:5214"
+          - "release-manager:5215"
+
+  - job_name: eap-runtime-adapters
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "dsh-adapter:5221"
+          - "langgraph-adapter:5222"

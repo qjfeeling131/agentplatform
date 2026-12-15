@@ -1,0 +1,195 @@
+package com.acme.trade.payment.infrastructure.persistence;
+
+import com.acme.trade.payment.domain.model.ClientContext;
+import com.acme.trade.payment.domain.model.PaymentOrder;
+import com.acme.trade.payment.domain.model.PaymentStatus;
+import com.acme.trade.payment.domain.model.PaymentStatusEntry;
+import com.acme.trade.payment.domain.port.PaymentOrderRepository;
+import com.acme.trade.shared.error.DuplicateResourceException;
+import com.acme.trade.shared.error.SystemException;
+import com.acme.trade.shared.error.TradeErrorCode;
+import com.acme.trade.shared.money.Money;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 支付单仓储实现（JdbcTemplate + 乐观锁）。
+ */
+@Repository
+public class JdbcPaymentOrderRepository implements PaymentOrderRepository {
+
+    private static final String INSERT = """
+            INSERT INTO payment_order (payment_no, order_no, app_id, tenant_id, merchant_id, channel_code,
+                payment_method, currency, amount, refunded_amount, status, client_terminal, client_openid, client_ip,
+                paid_at, fail_reason, created_at, updated_at, version)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+            """;
+
+    private static final String UPDATE = """
+            UPDATE payment_order
+               SET status = ?, refunded_amount = ?, paid_at = ?, fail_reason = ?, updated_at = ?,
+                   version = version + 1
+             WHERE payment_no = ? AND version = ?
+            """;
+
+    private static final String SELECT = """
+            SELECT payment_no, order_no, app_id, tenant_id, merchant_id, channel_code, payment_method,
+                   currency, amount, refunded_amount, status, client_terminal, client_openid, client_ip,
+                   paid_at, fail_reason, created_at, updated_at, version
+              FROM payment_order
+            """;
+
+    private static final String INSERT_HISTORY = """
+            INSERT INTO payment_status_history (payment_no, from_status, to_status, reason, operator, occurred_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """;
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public JdbcPaymentOrderRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public void insert(PaymentOrder order) {
+        try {
+            jdbcTemplate.update(INSERT,
+                    order.paymentNo(),
+                    order.orderNo(),
+                    order.appId(),
+                    order.tenantId(),
+                    order.merchantId(),
+                    order.channelCode(),
+                    order.paymentMethod(),
+                    order.amount().currency(),
+                    order.amount().amount(),
+                    order.refundedAmount().amount(),
+                    order.status().name(),
+                    order.clientContext().terminal(),
+                    order.clientContext().openid(),
+                    order.clientContext().ipAddress(),
+                    JdbcTimes.toTimestamp(order.paidAt()),
+                    order.failReason(),
+                    JdbcTimes.toTimestamp(order.createdAt()),
+                    JdbcTimes.toTimestamp(order.updatedAt()));
+        } catch (DuplicateKeyException e) {
+            throw new DuplicateResourceException("支付单已存在: " + order.paymentNo(), e);
+        }
+        appendHistory(order);
+    }
+
+    @Override
+    public void update(PaymentOrder order) {
+        int affected = jdbcTemplate.update(UPDATE,
+                order.status().name(),
+                order.refundedAmount().amount(),
+                JdbcTimes.toTimestamp(order.paidAt()),
+                order.failReason(),
+                JdbcTimes.toTimestamp(order.updatedAt()),
+                order.paymentNo(),
+                order.version());
+        if (affected == 0) {
+            throw new SystemException(TradeErrorCode.CONCURRENT_MODIFICATION,
+                    "支付单更新冲突，请重试: " + order.paymentNo());
+        }
+        appendHistory(order);
+    }
+
+    @Override
+    public Optional<PaymentOrder> findByPaymentNo(String paymentNo) {
+        return jdbcTemplate.query(SELECT + " WHERE payment_no = ?", this::mapRow, paymentNo)
+                .stream().findFirst().map(this::toAggregate);
+    }
+
+    @Override
+    public Optional<PaymentOrder> findByPaymentNo(String appId, String tenantId, String paymentNo) {
+        return jdbcTemplate.query(SELECT + " WHERE payment_no = ? AND app_id = ? AND tenant_id = ?",
+                        this::mapRow, paymentNo, appId, tenantId)
+                .stream().findFirst().map(this::toAggregate);
+    }
+
+    @Override
+    public List<PaymentOrder> findActiveByOrderNo(String appId, String tenantId, String orderNo) {
+        return jdbcTemplate.query(SELECT + """
+                         WHERE order_no = ? AND app_id = ? AND tenant_id = ? AND status <> 'CLOSED'
+                         ORDER BY id DESC
+                        """,
+                        this::mapRow, orderNo, appId, tenantId)
+                .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public List<PaymentOrder> listSucceededBetween(String appId, String tenantId, Instant from,
+                                                   Instant to, String channelCode) {
+        return jdbcTemplate.query(SELECT + """
+                         WHERE app_id = ? AND tenant_id = ? AND status = 'SUCCEEDED'
+                           AND channel_code = ? AND paid_at >= ? AND paid_at < ?
+                         ORDER BY id
+                        """,
+                        this::mapRow, appId, tenantId, channelCode,
+                        JdbcTimes.toTimestamp(from), JdbcTimes.toTimestamp(to))
+                .stream().map(this::toAggregate).toList();
+    }
+
+    private Row mapRow(ResultSet rs, int rowNum) throws SQLException {
+        return new Row(
+                rs.getString("payment_no"),
+                rs.getString("order_no"),
+                rs.getString("app_id"),
+                rs.getString("tenant_id"),
+                rs.getString("merchant_id"),
+                rs.getString("channel_code"),
+                rs.getString("payment_method"),
+                Money.of(rs.getLong("amount"), rs.getString("currency")),
+                Money.of(rs.getLong("refunded_amount"), rs.getString("currency")),
+                PaymentStatus.valueOf(rs.getString("status")),
+                new ClientContext(rs.getString("client_terminal"), rs.getString("client_openid"), rs.getString("client_ip")),
+                JdbcTimes.toInstant(rs, "paid_at"),
+                rs.getString("fail_reason"),
+                JdbcTimes.toInstant(rs, "created_at"),
+                JdbcTimes.toInstant(rs, "updated_at"),
+                rs.getLong("version"));
+    }
+
+    private PaymentOrder toAggregate(Row row) {
+        return PaymentOrder.rehydrate(new PaymentOrder.PersistedState(
+                row.paymentNo(), row.orderNo(), row.appId(), row.tenantId(), row.merchantId(),
+                row.channelCode(), row.paymentMethod(), row.amount(), row.clientContext(), row.status(),
+                row.refundedAmount(), row.paidAt(), row.failReason(), row.createdAt(), row.updatedAt(), row.version()));
+    }
+
+    private void appendHistory(PaymentOrder order) {
+        for (PaymentStatusEntry entry : order.pendingHistory()) {
+            jdbcTemplate.update(INSERT_HISTORY,
+                    entry.paymentNo(), entry.fromStatus(), entry.toStatus(), entry.reason(), entry.operator(),
+                    JdbcTimes.toTimestamp(entry.occurredAt()));
+        }
+        order.clearPendingHistory();
+    }
+
+    private record Row(
+            String paymentNo,
+            String orderNo,
+            String appId,
+            String tenantId,
+            String merchantId,
+            String channelCode,
+            String paymentMethod,
+            Money amount,
+            Money refundedAmount,
+            PaymentStatus status,
+            ClientContext clientContext,
+            Instant paidAt,
+            String failReason,
+            Instant createdAt,
+            Instant updatedAt,
+            long version) {
+    }
+}

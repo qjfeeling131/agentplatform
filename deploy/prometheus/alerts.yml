@@ -1,0 +1,62 @@
+groups:
+  - name: eap-service-health
+    rules:
+      - alert: EapServiceDown
+        expr: up{job=~"gateway|eap-.*"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          domain: availability
+        annotations:
+          summary: "服务 {{ $labels.instance }} 不可用"
+          description: "抓取目标连续 2 分钟不可达，请检查进程、健康检查与网络策略。"
+
+      - alert: EapHighErrorRate
+        expr: |
+          (
+            sum by (service) (rate(eap_http_requests_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (service) (rate(eap_http_requests_total[5m])), 1)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          domain: quality
+        annotations:
+          summary: "{{ $labels.service }} 5xx 比例超过 5%"
+          description: "当前 5xx 占比 {{ $value | humanizePercentage }}，请结合 trace_id 排查下游依赖。"
+
+      - alert: EapHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, service) (rate(eap_http_request_duration_seconds_bucket[5m]))
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+          domain: performance
+        annotations:
+          summary: "{{ $labels.service }} P95 延迟超过 2s"
+          description: "P95 = {{ $value }}s，检查数据库连接池、下游调用与事件写入压力。"
+
+      - alert: EapOutboxPublishFailures
+        expr: increase(eap_outbox_publish_total{status="failure"}[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+          domain: reliability
+        annotations:
+          summary: "{{ $labels.service }} Outbox 投递失败"
+          description: "事件投递失败会重试并可能进入死信，请检查审计/AgentOps 可用性。"
+
+      - alert: EapGatewayRateLimited
+        expr: |
+          sum(rate(eap_http_requests_total{service="gateway",status="429"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          domain: security
+        annotations:
+          summary: "网关持续触发限流"
+          description: "429 持续出现，需确认是否为异常流量或配额配置过低。"

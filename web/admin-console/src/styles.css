@@ -1,0 +1,83 @@
+/* admin-console 专属样式（共享样式见 shared/styles.css） */
+
+.brand-badge {
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+}
+
+.admin-hero-card {
+  background: linear-gradient(135deg, #0b1220 0%, #12305c 100%);
+  color: #e2e8f0;
+  border-radius: 12px;
+  padding: 20px 22px;
+}
+
+.admin-hero-card h3 {
+  margin: 0 0 6px;
+  color: #fff;
+  font-size: 17px;
+}
+
+.admin-hero-card p {
+  margin: 0;
+  color: #93b0d6;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .quick-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #eef2f7;
+  font-size: 13px;
+}
+
+.check-row:last-child {
+  border-bottom: none;
+}
+
+.version-tag {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 12px;
+}
+
+.timeline-card .ant-timeline-item-content {
+  font-size: 12.5px;
+}
+
+.agent-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.routing-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  font-size: 12.5px;
+}
+
+.routing-panel .label {
+  color: #94a3b8;
+}
+
+.routing-panel .value {
+  color: #0f172a;
+  font-weight: 500;
+  word-break: break-all;
+}

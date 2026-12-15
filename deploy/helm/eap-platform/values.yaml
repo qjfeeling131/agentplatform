@@ -1,0 +1,66 @@
+namespace: eap
+
+image:
+  repository: eap-backend
+  tag: latest
+  pullPolicy: IfNotPresent
+
+postgres:
+  host: postgres
+  port: 5432
+  user: eap
+  maintenanceDb: postgres
+  password: change-me-eap-pg-password
+
+secrets:
+  jwtSecret: change-me-eap-jwt-secret
+  internalToken: change-me-eap-internal-token
+
+gateway:
+  replicas: 1
+  port: 3000
+  rateLimit: 600
+
+# 所有微服务；URL 由 ConfigMap 按 `<NAME>_URL` 注入
+services:
+  iam: {port: 5201, module: "services.iam.main:app"}
+  user: {port: 5202, module: "services.user.main:app"}
+  tenant: {port: 5203, module: "services.tenant.main:app"}
+  file: {port: 5204, module: "services.file.main:app"}
+  notification: {port: 5205, module: "services.notification.main:app"}
+  audit: {port: 5206, module: "services.audit.main:app"}
+  agent-registry: {port: 5211, module: "services.agent_registry.main:app"}
+  agent-lifecycle: {port: 5212, module: "services.agent_lifecycle.main:app"}
+  agent-execution: {port: 5213, module: "services.agent_execution.main:app"}
+  agentops: {port: 5214, module: "services.agentops.main:app"}
+  release-manager: {port: 5215, module: "services.release_manager.main:app"}
+  dsh-adapter: {port: 5221, module: "runtimes.dsh_adapter.main:app"}
+  langgraph-adapter: {port: 5222, module: "runtimes.langgraph_adapter.main:app"}
+
+web:
+  admin:
+    enabled: true
+    image: eap-admin-console
+    tag: latest
+    port: 80
+  agentops:
+    enabled: true
+    image: eap-agentops-console
+    tag: latest
+    port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: eap.local
+
+networkPolicy:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

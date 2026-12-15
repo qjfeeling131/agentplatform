@@ -1,0 +1,6 @@
+apiVersion: v2
+name: eap-platform
+description: EAP Agent 管理平台（微服务 + 双引擎 + 统一运营管理）
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

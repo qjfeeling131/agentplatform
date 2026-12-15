@@ -1,0 +1,5353 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-14T16:19:04Z",
+    "tools": [
+      {
+        "vendor": "EAP",
+        "name": "generate_sbom.py",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "eap-agent-platform@1.0.0",
+      "name": "eap-agent-platform",
+      "version": "1.0.0",
+      "description": "企业级 Agent 管理平台（微服务 + 双引擎 + 统一运营管理）"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fastapi@0.165.0",
+      "name": "fastapi",
+      "version": "0.165.0",
+      "purl": "pkg:pypi/fastapi@0.165.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/uvicorn@0.55.0",
+      "name": "uvicorn",
+      "version": "0.55.0",
+      "purl": "pkg:pypi/uvicorn@0.55.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/psycopg@3.2.10",
+      "name": "psycopg",
+      "version": "3.2.10",
+      "purl": "pkg:pypi/psycopg@3.2.10",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/psycopg_pool@3.2.6",
+      "name": "psycopg_pool",
+      "version": "3.2.6",
+      "purl": "pkg:pypi/psycopg_pool@3.2.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "LGPL-3.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx@0.29.0",
+      "name": "httpx",
+      "version": "0.29.0",
+      "purl": "pkg:pypi/httpx@0.29.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/prometheus-client@0.21.1",
+      "name": "prometheus-client",
+      "version": "0.21.1",
+      "purl": "pkg:pypi/prometheus-client@0.21.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pytest@9.2.0",
+      "name": "pytest",
+      "version": "9.2.0",
+      "purl": "pkg:pypi/pytest@9.2.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "pypi"
+        },
+        {
+          "name": "eap:license_source",
+          "value": "installed-metadata"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/colors@7.2.1",
+      "name": "@ant-design/colors",
+      "version": "7.2.1",
+      "purl": "pkg:npm/@ant-design/colors@7.2.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/cssinjs@1.24.0",
+      "name": "@ant-design/cssinjs",
+      "version": "1.24.0",
+      "purl": "pkg:npm/@ant-design/cssinjs@1.24.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/cssinjs-utils@1.1.3",
+      "name": "@ant-design/cssinjs-utils",
+      "version": "1.1.3",
+      "purl": "pkg:npm/@ant-design/cssinjs-utils@1.1.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/fast-color@2.0.6",
+      "name": "@ant-design/fast-color",
+      "version": "2.0.6",
+      "purl": "pkg:npm/@ant-design/fast-color@2.0.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/icons@5.6.1",
+      "name": "@ant-design/icons",
+      "version": "5.6.1",
+      "purl": "pkg:npm/@ant-design/icons@5.6.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/icons-svg@4.6.0",
+      "name": "@ant-design/icons-svg",
+      "version": "4.6.0",
+      "purl": "pkg:npm/@ant-design/icons-svg@4.6.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@ant-design/react-slick@1.1.2",
+      "name": "@ant-design/react-slick",
+      "version": "1.1.2",
+      "purl": "pkg:npm/@ant-design/react-slick@1.1.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/code-frame@7.29.17",
+      "name": "@babel/code-frame",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/code-frame@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/compat-data@7.29.17",
+      "name": "@babel/compat-data",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/compat-data@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/core@7.29.17",
+      "name": "@babel/core",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/core@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/semver@6.3.2",
+      "name": "semver",
+      "version": "6.3.2",
+      "purl": "pkg:npm/semver@6.3.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/generator@7.29.17",
+      "name": "@babel/generator",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/generator@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-compilation-targets@7.29.17",
+      "name": "@babel/helper-compilation-targets",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-compilation-targets@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/lru-cache@5.1.1",
+      "name": "lru-cache",
+      "version": "5.1.1",
+      "purl": "pkg:npm/lru-cache@5.1.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/semver@6.3.2",
+      "name": "semver",
+      "version": "6.3.2",
+      "purl": "pkg:npm/semver@6.3.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-globals@7.29.17",
+      "name": "@babel/helper-globals",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-globals@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-module-imports@7.29.17",
+      "name": "@babel/helper-module-imports",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-module-imports@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-module-transforms@7.29.17",
+      "name": "@babel/helper-module-transforms",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-module-transforms@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-plugin-utils@7.29.17",
+      "name": "@babel/helper-plugin-utils",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-plugin-utils@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-string-parser@7.29.17",
+      "name": "@babel/helper-string-parser",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-string-parser@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-validator-identifier@7.29.17",
+      "name": "@babel/helper-validator-identifier",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-validator-identifier@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helper-validator-option@7.29.17",
+      "name": "@babel/helper-validator-option",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helper-validator-option@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/helpers@7.29.17",
+      "name": "@babel/helpers",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/helpers@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/parser@7.29.18",
+      "name": "@babel/parser",
+      "version": "7.29.18",
+      "purl": "pkg:npm/@babel/parser@7.29.18",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/plugin-transform-react-jsx-self@7.29.7",
+      "name": "@babel/plugin-transform-react-jsx-self",
+      "version": "7.29.7",
+      "purl": "pkg:npm/@babel/plugin-transform-react-jsx-self@7.29.7",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/plugin-transform-react-jsx-source@7.29.7",
+      "name": "@babel/plugin-transform-react-jsx-source",
+      "version": "7.29.7",
+      "purl": "pkg:npm/@babel/plugin-transform-react-jsx-source@7.29.7",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/runtime@7.29.17",
+      "name": "@babel/runtime",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/runtime@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/template@7.29.17",
+      "name": "@babel/template",
+      "version": "7.29.17",
+      "purl": "pkg:npm/@babel/template@7.29.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/traverse@7.29.18",
+      "name": "@babel/traverse",
+      "version": "7.29.18",
+      "purl": "pkg:npm/@babel/traverse@7.29.18",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@babel/types@7.29.18",
+      "name": "@babel/types",
+      "version": "7.29.18",
+      "purl": "pkg:npm/@babel/types@7.29.18",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@emotion/hash@0.8.0",
+      "name": "@emotion/hash",
+      "version": "0.8.0",
+      "purl": "pkg:npm/@emotion/hash@0.8.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@emotion/unitless@0.7.5",
+      "name": "@emotion/unitless",
+      "version": "0.7.5",
+      "purl": "pkg:npm/@emotion/unitless@0.7.5",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/aix-ppc64@0.25.12",
+      "name": "@esbuild/aix-ppc64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/aix-ppc64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/android-arm@0.25.12",
+      "name": "@esbuild/android-arm",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/android-arm@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/android-arm64@0.25.12",
+      "name": "@esbuild/android-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/android-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/android-x64@0.25.12",
+      "name": "@esbuild/android-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/android-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/darwin-arm64@0.25.12",
+      "name": "@esbuild/darwin-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/darwin-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/darwin-x64@0.25.12",
+      "name": "@esbuild/darwin-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/darwin-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/freebsd-arm64@0.25.12",
+      "name": "@esbuild/freebsd-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/freebsd-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/freebsd-x64@0.25.12",
+      "name": "@esbuild/freebsd-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/freebsd-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-arm@0.25.12",
+      "name": "@esbuild/linux-arm",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-arm@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-arm64@0.25.12",
+      "name": "@esbuild/linux-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-ia32@0.25.12",
+      "name": "@esbuild/linux-ia32",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-ia32@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-loong64@0.25.12",
+      "name": "@esbuild/linux-loong64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-loong64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-mips64el@0.25.12",
+      "name": "@esbuild/linux-mips64el",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-mips64el@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-ppc64@0.25.12",
+      "name": "@esbuild/linux-ppc64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-ppc64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-riscv64@0.25.12",
+      "name": "@esbuild/linux-riscv64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-riscv64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-s390x@0.25.12",
+      "name": "@esbuild/linux-s390x",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-s390x@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/linux-x64@0.25.12",
+      "name": "@esbuild/linux-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/linux-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/netbsd-arm64@0.25.12",
+      "name": "@esbuild/netbsd-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/netbsd-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/netbsd-x64@0.25.12",
+      "name": "@esbuild/netbsd-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/netbsd-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/openbsd-arm64@0.25.12",
+      "name": "@esbuild/openbsd-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/openbsd-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/openbsd-x64@0.25.12",
+      "name": "@esbuild/openbsd-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/openbsd-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/openharmony-arm64@0.25.12",
+      "name": "@esbuild/openharmony-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/openharmony-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/sunos-x64@0.25.12",
+      "name": "@esbuild/sunos-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/sunos-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/win32-arm64@0.25.12",
+      "name": "@esbuild/win32-arm64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/win32-arm64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/win32-ia32@0.25.12",
+      "name": "@esbuild/win32-ia32",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/win32-ia32@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@esbuild/win32-x64@0.25.12",
+      "name": "@esbuild/win32-x64",
+      "version": "0.25.12",
+      "purl": "pkg:npm/@esbuild/win32-x64@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@jridgewell/gen-mapping@0.3.13",
+      "name": "@jridgewell/gen-mapping",
+      "version": "0.3.13",
+      "purl": "pkg:npm/@jridgewell/gen-mapping@0.3.13",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@jridgewell/remapping@2.3.5",
+      "name": "@jridgewell/remapping",
+      "version": "2.3.5",
+      "purl": "pkg:npm/@jridgewell/remapping@2.3.5",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@jridgewell/resolve-uri@3.1.3",
+      "name": "@jridgewell/resolve-uri",
+      "version": "3.1.3",
+      "purl": "pkg:npm/@jridgewell/resolve-uri@3.1.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@jridgewell/sourcemap-codec@1.6.0",
+      "name": "@jridgewell/sourcemap-codec",
+      "version": "1.6.0",
+      "purl": "pkg:npm/@jridgewell/sourcemap-codec@1.6.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@jridgewell/trace-mapping@0.3.31",
+      "name": "@jridgewell/trace-mapping",
+      "version": "0.3.31",
+      "purl": "pkg:npm/@jridgewell/trace-mapping@0.3.31",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/async-validator@5.1.2",
+      "name": "@rc-component/async-validator",
+      "version": "5.1.2",
+      "purl": "pkg:npm/@rc-component/async-validator@5.1.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/color-picker@2.0.1",
+      "name": "@rc-component/color-picker",
+      "version": "2.0.1",
+      "purl": "pkg:npm/@rc-component/color-picker@2.0.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/context@1.4.0",
+      "name": "@rc-component/context",
+      "version": "1.4.0",
+      "purl": "pkg:npm/@rc-component/context@1.4.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/mini-decimal@1.1.4",
+      "name": "@rc-component/mini-decimal",
+      "version": "1.1.4",
+      "purl": "pkg:npm/@rc-component/mini-decimal@1.1.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/mutate-observer@1.1.0",
+      "name": "@rc-component/mutate-observer",
+      "version": "1.1.0",
+      "purl": "pkg:npm/@rc-component/mutate-observer@1.1.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/portal@1.1.2",
+      "name": "@rc-component/portal",
+      "version": "1.1.2",
+      "purl": "pkg:npm/@rc-component/portal@1.1.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/qrcode@1.1.3",
+      "name": "@rc-component/qrcode",
+      "version": "1.1.3",
+      "purl": "pkg:npm/@rc-component/qrcode@1.1.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/tour@1.15.1",
+      "name": "@rc-component/tour",
+      "version": "1.15.1",
+      "purl": "pkg:npm/@rc-component/tour@1.15.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rc-component/trigger@2.3.1",
+      "name": "@rc-component/trigger",
+      "version": "2.3.1",
+      "purl": "pkg:npm/@rc-component/trigger@2.3.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@remix-run/router@1.23.4",
+      "name": "@remix-run/router",
+      "version": "1.23.4",
+      "purl": "pkg:npm/@remix-run/router@1.23.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rolldown/pluginutils@1.0.0-beta.27",
+      "name": "@rolldown/pluginutils",
+      "version": "1.0.0-beta.27",
+      "purl": "pkg:npm/@rolldown/pluginutils@1.0.0-beta.27",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-android-arm-eabi@4.70.2",
+      "name": "@rollup/rollup-android-arm-eabi",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-android-arm-eabi@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-android-arm64@4.70.2",
+      "name": "@rollup/rollup-android-arm64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-android-arm64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-android-x64@4.70.2",
+      "name": "@rollup/rollup-android-x64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-android-x64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-darwin-arm64@4.70.2",
+      "name": "@rollup/rollup-darwin-arm64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-darwin-arm64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-darwin-x64@4.70.2",
+      "name": "@rollup/rollup-darwin-x64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-darwin-x64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-freebsd-arm64@4.70.2",
+      "name": "@rollup/rollup-freebsd-arm64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-freebsd-arm64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-freebsd-x64@4.70.2",
+      "name": "@rollup/rollup-freebsd-x64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-freebsd-x64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-arm-gnueabihf@4.70.2",
+      "name": "@rollup/rollup-linux-arm-gnueabihf",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-arm-gnueabihf@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-arm-musleabihf@4.70.2",
+      "name": "@rollup/rollup-linux-arm-musleabihf",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-arm-musleabihf@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-arm64-gnu@4.70.2",
+      "name": "@rollup/rollup-linux-arm64-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-arm64-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-arm64-musl@4.70.2",
+      "name": "@rollup/rollup-linux-arm64-musl",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-arm64-musl@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-loong64-gnu@4.70.2",
+      "name": "@rollup/rollup-linux-loong64-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-loong64-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-loong64-musl@4.70.2",
+      "name": "@rollup/rollup-linux-loong64-musl",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-loong64-musl@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-ppc64-gnu@4.70.2",
+      "name": "@rollup/rollup-linux-ppc64-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-ppc64-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-ppc64-musl@4.70.2",
+      "name": "@rollup/rollup-linux-ppc64-musl",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-ppc64-musl@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-riscv64-gnu@4.70.2",
+      "name": "@rollup/rollup-linux-riscv64-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-riscv64-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-riscv64-musl@4.70.2",
+      "name": "@rollup/rollup-linux-riscv64-musl",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-riscv64-musl@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-s390x-gnu@4.70.2",
+      "name": "@rollup/rollup-linux-s390x-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-s390x-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-x64-gnu@4.70.2",
+      "name": "@rollup/rollup-linux-x64-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-x64-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-linux-x64-musl@4.70.2",
+      "name": "@rollup/rollup-linux-x64-musl",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-linux-x64-musl@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-openbsd-x64@4.70.2",
+      "name": "@rollup/rollup-openbsd-x64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-openbsd-x64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-openharmony-arm64@4.70.2",
+      "name": "@rollup/rollup-openharmony-arm64",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-openharmony-arm64@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-win32-arm64-msvc@4.70.2",
+      "name": "@rollup/rollup-win32-arm64-msvc",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-win32-arm64-msvc@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-win32-ia32-msvc@4.70.2",
+      "name": "@rollup/rollup-win32-ia32-msvc",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-win32-ia32-msvc@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-win32-x64-gnu@4.70.2",
+      "name": "@rollup/rollup-win32-x64-gnu",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-win32-x64-gnu@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@rollup/rollup-win32-x64-msvc@4.70.2",
+      "name": "@rollup/rollup-win32-x64-msvc",
+      "version": "4.70.2",
+      "purl": "pkg:npm/@rollup/rollup-win32-x64-msvc@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/babel__core@7.20.5",
+      "name": "@types/babel__core",
+      "version": "7.20.5",
+      "purl": "pkg:npm/@types/babel__core@7.20.5",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/babel__generator@7.27.1",
+      "name": "@types/babel__generator",
+      "version": "7.27.1",
+      "purl": "pkg:npm/@types/babel__generator@7.27.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/babel__template@7.4.4",
+      "name": "@types/babel__template",
+      "version": "7.4.4",
+      "purl": "pkg:npm/@types/babel__template@7.4.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/babel__traverse@7.28.0",
+      "name": "@types/babel__traverse",
+      "version": "7.28.0",
+      "purl": "pkg:npm/@types/babel__traverse@7.28.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/estree@1.0.11",
+      "name": "@types/estree",
+      "version": "1.0.11",
+      "purl": "pkg:npm/@types/estree@1.0.11",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/prop-types@15.7.15",
+      "name": "@types/prop-types",
+      "version": "15.7.15",
+      "purl": "pkg:npm/@types/prop-types@15.7.15",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/react@18.3.32",
+      "name": "@types/react",
+      "version": "18.3.32",
+      "purl": "pkg:npm/@types/react@18.3.32",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@types/react-dom@18.3.7",
+      "name": "@types/react-dom",
+      "version": "18.3.7",
+      "purl": "pkg:npm/@types/react-dom@18.3.7",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/@vitejs/plugin-react@4.7.0",
+      "name": "@vitejs/plugin-react",
+      "version": "4.7.0",
+      "purl": "pkg:npm/@vitejs/plugin-react@4.7.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ansi-regex@5.0.1",
+      "name": "ansi-regex",
+      "version": "5.0.1",
+      "purl": "pkg:npm/ansi-regex@5.0.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ansi-styles@4.3.0",
+      "name": "ansi-styles",
+      "version": "4.3.0",
+      "purl": "pkg:npm/ansi-styles@4.3.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/antd@5.29.3",
+      "name": "antd",
+      "version": "5.29.3",
+      "purl": "pkg:npm/antd@5.29.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/baseline-browser-mapping@2.11.43",
+      "name": "baseline-browser-mapping",
+      "version": "2.11.43",
+      "purl": "pkg:npm/baseline-browser-mapping@2.11.43",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/browserslist@4.29.6",
+      "name": "browserslist",
+      "version": "4.29.6",
+      "purl": "pkg:npm/browserslist@4.29.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/caniuse-lite@1.0.30001832",
+      "name": "caniuse-lite",
+      "version": "1.0.30001832",
+      "purl": "pkg:npm/caniuse-lite@1.0.30001832",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/chalk@4.1.2",
+      "name": "chalk",
+      "version": "4.1.2",
+      "purl": "pkg:npm/chalk@4.1.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/supports-color@7.2.0",
+      "name": "supports-color",
+      "version": "7.2.0",
+      "purl": "pkg:npm/supports-color@7.2.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/classnames@2.5.1",
+      "name": "classnames",
+      "version": "2.5.1",
+      "purl": "pkg:npm/classnames@2.5.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/cliui@8.0.1",
+      "name": "cliui",
+      "version": "8.0.1",
+      "purl": "pkg:npm/cliui@8.0.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/color-convert@2.0.1",
+      "name": "color-convert",
+      "version": "2.0.1",
+      "purl": "pkg:npm/color-convert@2.0.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/color-name@1.1.4",
+      "name": "color-name",
+      "version": "1.1.4",
+      "purl": "pkg:npm/color-name@1.1.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/compute-scroll-into-view@3.2.2",
+      "name": "compute-scroll-into-view",
+      "version": "3.2.2",
+      "purl": "pkg:npm/compute-scroll-into-view@3.2.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/concurrently@9.2.5",
+      "name": "concurrently",
+      "version": "9.2.5",
+      "purl": "pkg:npm/concurrently@9.2.5",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/convert-source-map@2.0.0",
+      "name": "convert-source-map",
+      "version": "2.0.0",
+      "purl": "pkg:npm/convert-source-map@2.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/copy-to-clipboard@3.3.3",
+      "name": "copy-to-clipboard",
+      "version": "3.3.3",
+      "purl": "pkg:npm/copy-to-clipboard@3.3.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/csstype@3.2.4",
+      "name": "csstype",
+      "version": "3.2.4",
+      "purl": "pkg:npm/csstype@3.2.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/dayjs@1.11.23",
+      "name": "dayjs",
+      "version": "1.11.23",
+      "purl": "pkg:npm/dayjs@1.11.23",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/debug@4.4.3",
+      "name": "debug",
+      "version": "4.4.3",
+      "purl": "pkg:npm/debug@4.4.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/electron-to-chromium@1.5.505",
+      "name": "electron-to-chromium",
+      "version": "1.5.505",
+      "purl": "pkg:npm/electron-to-chromium@1.5.505",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/emoji-regex@8.0.0",
+      "name": "emoji-regex",
+      "version": "8.0.0",
+      "purl": "pkg:npm/emoji-regex@8.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/esbuild@0.25.12",
+      "name": "esbuild",
+      "version": "0.25.12",
+      "purl": "pkg:npm/esbuild@0.25.12",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/escalade@3.2.0",
+      "name": "escalade",
+      "version": "3.2.0",
+      "purl": "pkg:npm/escalade@3.2.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/fdir@6.5.0",
+      "name": "fdir",
+      "version": "6.5.0",
+      "purl": "pkg:npm/fdir@6.5.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/fsevents@2.3.3",
+      "name": "fsevents",
+      "version": "2.3.3",
+      "purl": "pkg:npm/fsevents@2.3.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/gensync@1.0.0-beta.2",
+      "name": "gensync",
+      "version": "1.0.0-beta.2",
+      "purl": "pkg:npm/gensync@1.0.0-beta.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/get-caller-file@2.0.5",
+      "name": "get-caller-file",
+      "version": "2.0.5",
+      "purl": "pkg:npm/get-caller-file@2.0.5",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/has-flag@4.0.0",
+      "name": "has-flag",
+      "version": "4.0.0",
+      "purl": "pkg:npm/has-flag@4.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/is-fullwidth-code-point@3.0.0",
+      "name": "is-fullwidth-code-point",
+      "version": "3.0.0",
+      "purl": "pkg:npm/is-fullwidth-code-point@3.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/js-tokens@4.0.0",
+      "name": "js-tokens",
+      "version": "4.0.0",
+      "purl": "pkg:npm/js-tokens@4.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/jsesc@3.1.0",
+      "name": "jsesc",
+      "version": "3.1.0",
+      "purl": "pkg:npm/jsesc@3.1.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/json2mq@0.2.0",
+      "name": "json2mq",
+      "version": "0.2.0",
+      "purl": "pkg:npm/json2mq@0.2.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/json5@2.2.3",
+      "name": "json5",
+      "version": "2.2.3",
+      "purl": "pkg:npm/json5@2.2.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/loose-envify@1.4.0",
+      "name": "loose-envify",
+      "version": "1.4.0",
+      "purl": "pkg:npm/loose-envify@1.4.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/ms@2.1.3",
+      "name": "ms",
+      "version": "2.1.3",
+      "purl": "pkg:npm/ms@2.1.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/nanoid@3.3.20",
+      "name": "nanoid",
+      "version": "3.3.20",
+      "purl": "pkg:npm/nanoid@3.3.20",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/node-releases@2.0.68",
+      "name": "node-releases",
+      "version": "2.0.68",
+      "purl": "pkg:npm/node-releases@2.0.68",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/picocolors@1.1.1",
+      "name": "picocolors",
+      "version": "1.1.1",
+      "purl": "pkg:npm/picocolors@1.1.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/picomatch@4.0.7",
+      "name": "picomatch",
+      "version": "4.0.7",
+      "purl": "pkg:npm/picomatch@4.0.7",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/postcss@8.5.34",
+      "name": "postcss",
+      "version": "8.5.34",
+      "purl": "pkg:npm/postcss@8.5.34",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-cascader@3.34.0",
+      "name": "rc-cascader",
+      "version": "3.34.0",
+      "purl": "pkg:npm/rc-cascader@3.34.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-checkbox@3.5.0",
+      "name": "rc-checkbox",
+      "version": "3.5.0",
+      "purl": "pkg:npm/rc-checkbox@3.5.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-collapse@3.9.0",
+      "name": "rc-collapse",
+      "version": "3.9.0",
+      "purl": "pkg:npm/rc-collapse@3.9.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-dialog@9.6.0",
+      "name": "rc-dialog",
+      "version": "9.6.0",
+      "purl": "pkg:npm/rc-dialog@9.6.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-drawer@7.3.0",
+      "name": "rc-drawer",
+      "version": "7.3.0",
+      "purl": "pkg:npm/rc-drawer@7.3.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-dropdown@4.2.1",
+      "name": "rc-dropdown",
+      "version": "4.2.1",
+      "purl": "pkg:npm/rc-dropdown@4.2.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-field-form@2.7.1",
+      "name": "rc-field-form",
+      "version": "2.7.1",
+      "purl": "pkg:npm/rc-field-form@2.7.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-image@7.12.0",
+      "name": "rc-image",
+      "version": "7.12.0",
+      "purl": "pkg:npm/rc-image@7.12.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-input@1.8.0",
+      "name": "rc-input",
+      "version": "1.8.0",
+      "purl": "pkg:npm/rc-input@1.8.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-input-number@9.5.0",
+      "name": "rc-input-number",
+      "version": "9.5.0",
+      "purl": "pkg:npm/rc-input-number@9.5.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-mentions@2.20.0",
+      "name": "rc-mentions",
+      "version": "2.20.0",
+      "purl": "pkg:npm/rc-mentions@2.20.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-menu@9.16.1",
+      "name": "rc-menu",
+      "version": "9.16.1",
+      "purl": "pkg:npm/rc-menu@9.16.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-motion@2.9.5",
+      "name": "rc-motion",
+      "version": "2.9.5",
+      "purl": "pkg:npm/rc-motion@2.9.5",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-notification@5.6.4",
+      "name": "rc-notification",
+      "version": "5.6.4",
+      "purl": "pkg:npm/rc-notification@5.6.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-overflow@1.5.0",
+      "name": "rc-overflow",
+      "version": "1.5.0",
+      "purl": "pkg:npm/rc-overflow@1.5.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-pagination@5.1.0",
+      "name": "rc-pagination",
+      "version": "5.1.0",
+      "purl": "pkg:npm/rc-pagination@5.1.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-picker@4.11.3",
+      "name": "rc-picker",
+      "version": "4.11.3",
+      "purl": "pkg:npm/rc-picker@4.11.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-progress@4.0.0",
+      "name": "rc-progress",
+      "version": "4.0.0",
+      "purl": "pkg:npm/rc-progress@4.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-rate@2.13.1",
+      "name": "rc-rate",
+      "version": "2.13.1",
+      "purl": "pkg:npm/rc-rate@2.13.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-resize-observer@1.4.3",
+      "name": "rc-resize-observer",
+      "version": "1.4.3",
+      "purl": "pkg:npm/rc-resize-observer@1.4.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-segmented@2.7.1",
+      "name": "rc-segmented",
+      "version": "2.7.1",
+      "purl": "pkg:npm/rc-segmented@2.7.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-select@14.16.8",
+      "name": "rc-select",
+      "version": "14.16.8",
+      "purl": "pkg:npm/rc-select@14.16.8",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-slider@11.1.9",
+      "name": "rc-slider",
+      "version": "11.1.9",
+      "purl": "pkg:npm/rc-slider@11.1.9",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-steps@6.0.1",
+      "name": "rc-steps",
+      "version": "6.0.1",
+      "purl": "pkg:npm/rc-steps@6.0.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-switch@4.1.0",
+      "name": "rc-switch",
+      "version": "4.1.0",
+      "purl": "pkg:npm/rc-switch@4.1.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-table@7.54.0",
+      "name": "rc-table",
+      "version": "7.54.0",
+      "purl": "pkg:npm/rc-table@7.54.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-tabs@15.7.0",
+      "name": "rc-tabs",
+      "version": "15.7.0",
+      "purl": "pkg:npm/rc-tabs@15.7.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-textarea@1.10.2",
+      "name": "rc-textarea",
+      "version": "1.10.2",
+      "purl": "pkg:npm/rc-textarea@1.10.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-tooltip@6.4.0",
+      "name": "rc-tooltip",
+      "version": "6.4.0",
+      "purl": "pkg:npm/rc-tooltip@6.4.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-tree@5.13.1",
+      "name": "rc-tree",
+      "version": "5.13.1",
+      "purl": "pkg:npm/rc-tree@5.13.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-tree-select@5.27.0",
+      "name": "rc-tree-select",
+      "version": "5.27.0",
+      "purl": "pkg:npm/rc-tree-select@5.27.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-upload@4.11.0",
+      "name": "rc-upload",
+      "version": "4.11.0",
+      "purl": "pkg:npm/rc-upload@4.11.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-util@5.44.4",
+      "name": "rc-util",
+      "version": "5.44.4",
+      "purl": "pkg:npm/rc-util@5.44.4",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rc-virtual-list@3.19.2",
+      "name": "rc-virtual-list",
+      "version": "3.19.2",
+      "purl": "pkg:npm/rc-virtual-list@3.19.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react@18.3.1",
+      "name": "react",
+      "version": "18.3.1",
+      "purl": "pkg:npm/react@18.3.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-dom@18.3.1",
+      "name": "react-dom",
+      "version": "18.3.1",
+      "purl": "pkg:npm/react-dom@18.3.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-is@18.3.1",
+      "name": "react-is",
+      "version": "18.3.1",
+      "purl": "pkg:npm/react-is@18.3.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-refresh@0.17.0",
+      "name": "react-refresh",
+      "version": "0.17.0",
+      "purl": "pkg:npm/react-refresh@0.17.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-router@6.30.6",
+      "name": "react-router",
+      "version": "6.30.6",
+      "purl": "pkg:npm/react-router@6.30.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/react-router-dom@6.30.6",
+      "name": "react-router-dom",
+      "version": "6.30.6",
+      "purl": "pkg:npm/react-router-dom@6.30.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/require-directory@2.1.1",
+      "name": "require-directory",
+      "version": "2.1.1",
+      "purl": "pkg:npm/require-directory@2.1.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/resize-observer-polyfill@1.5.1",
+      "name": "resize-observer-polyfill",
+      "version": "1.5.1",
+      "purl": "pkg:npm/resize-observer-polyfill@1.5.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rollup@4.70.2",
+      "name": "rollup",
+      "version": "4.70.2",
+      "purl": "pkg:npm/rollup@4.70.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/rxjs@7.8.2",
+      "name": "rxjs",
+      "version": "7.8.2",
+      "purl": "pkg:npm/rxjs@7.8.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/scheduler@0.23.2",
+      "name": "scheduler",
+      "version": "0.23.2",
+      "purl": "pkg:npm/scheduler@0.23.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/scroll-into-view-if-needed@3.2.1",
+      "name": "scroll-into-view-if-needed",
+      "version": "3.2.1",
+      "purl": "pkg:npm/scroll-into-view-if-needed@3.2.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/shell-quote@1.12.0",
+      "name": "shell-quote",
+      "version": "1.12.0",
+      "purl": "pkg:npm/shell-quote@1.12.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/source-map-js@1.3.0",
+      "name": "source-map-js",
+      "version": "1.3.0",
+      "purl": "pkg:npm/source-map-js@1.3.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/string-convert@0.2.1",
+      "name": "string-convert",
+      "version": "0.2.1",
+      "purl": "pkg:npm/string-convert@0.2.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/string-width@4.2.3",
+      "name": "string-width",
+      "version": "4.2.3",
+      "purl": "pkg:npm/string-width@4.2.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/strip-ansi@6.0.1",
+      "name": "strip-ansi",
+      "version": "6.0.1",
+      "purl": "pkg:npm/strip-ansi@6.0.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/stylis@4.4.0",
+      "name": "stylis",
+      "version": "4.4.0",
+      "purl": "pkg:npm/stylis@4.4.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/supports-color@8.1.1",
+      "name": "supports-color",
+      "version": "8.1.1",
+      "purl": "pkg:npm/supports-color@8.1.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/throttle-debounce@5.0.2",
+      "name": "throttle-debounce",
+      "version": "5.0.2",
+      "purl": "pkg:npm/throttle-debounce@5.0.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tinyglobby@0.2.17",
+      "name": "tinyglobby",
+      "version": "0.2.17",
+      "purl": "pkg:npm/tinyglobby@0.2.17",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/toggle-selection@1.0.6",
+      "name": "toggle-selection",
+      "version": "1.0.6",
+      "purl": "pkg:npm/toggle-selection@1.0.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tree-kill@1.2.2",
+      "name": "tree-kill",
+      "version": "1.2.2",
+      "purl": "pkg:npm/tree-kill@1.2.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tslib@2.9.1",
+      "name": "tslib",
+      "version": "2.9.1",
+      "purl": "pkg:npm/tslib@2.9.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/typescript@5.9.3",
+      "name": "typescript",
+      "version": "5.9.3",
+      "purl": "pkg:npm/typescript@5.9.3",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/update-browserslist-db@1.4.0",
+      "name": "update-browserslist-db",
+      "version": "1.4.0",
+      "purl": "pkg:npm/update-browserslist-db@1.4.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/vite@6.4.6",
+      "name": "vite",
+      "version": "6.4.6",
+      "purl": "pkg:npm/vite@6.4.6",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/wrap-ansi@7.0.0",
+      "name": "wrap-ansi",
+      "version": "7.0.0",
+      "purl": "pkg:npm/wrap-ansi@7.0.0",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/y18n@5.0.8",
+      "name": "y18n",
+      "version": "5.0.8",
+      "purl": "pkg:npm/y18n@5.0.8",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/yallist@3.1.1",
+      "name": "yallist",
+      "version": "3.1.1",
+      "purl": "pkg:npm/yallist@3.1.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/yargs@17.7.2",
+      "name": "yargs",
+      "version": "17.7.2",
+      "purl": "pkg:npm/yargs@17.7.2",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/yargs-parser@21.1.1",
+      "name": "yargs-parser",
+      "version": "21.1.1",
+      "purl": "pkg:npm/yargs-parser@21.1.1",
+      "properties": [
+        {
+          "name": "eap:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "eap:dev_dependency",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    }
+  ],
+  "serialNumber": "urn:uuid:1367133a-2902-5829-94a1-6bdaca73e0b2"
+}

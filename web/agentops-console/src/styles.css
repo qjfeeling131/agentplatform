@@ -1,0 +1,119 @@
+/* agentops-console 专属样式（共享样式见 shared/styles.css） */
+
+.brand-badge {
+  background: linear-gradient(135deg, #7c3aed, #06b6d4);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.4);
+}
+
+.ops-hero {
+  background: linear-gradient(135deg, #140c2e 0%, #24124d 55%, #0d3b45 100%);
+  border-radius: 12px;
+  padding: 22px 24px;
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.ops-hero h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #fff;
+}
+
+.ops-hero p {
+  margin: 0;
+  color: #b9a9e6;
+  font-size: 12.5px;
+  line-height: 1.8;
+  max-width: 720px;
+}
+
+.ops-hero-stats {
+  display: flex;
+  gap: 34px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.ops-hero-stat .k {
+  font-size: 11.5px;
+  color: #a892e0;
+}
+
+.ops-hero-stat .v {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.alert-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #eef2f7;
+  background: #fff;
+  margin-bottom: 8px;
+}
+
+.alert-row:last-child {
+  margin-bottom: 0;
+}
+
+.alert-row .title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.alert-row .detail {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.engine-card {
+  border: 1px solid #eef2f7;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #fff;
+}
+
+.engine-card:last-child {
+  margin-bottom: 0;
+}
+
+.engine-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.engine-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.engine-metrics b {
+  display: block;
+  color: #0f172a;
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+.trace-input-card .ant-input {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+}
+
+.event-timeline .ant-timeline-item-content {
+  font-size: 12.5px;
+}

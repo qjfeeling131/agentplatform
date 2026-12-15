@@ -1,0 +1,304 @@
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: iam, namespace: eap, labels: {app: iam}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: iam}}
+      template:
+        metadata: {labels: {app: iam}}
+        spec:
+          containers:
+            - name: iam
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.iam.main:app", "--host", "0.0.0.0", "--port", "5201"]
+              ports: [{containerPort: 5201}]
+              envFrom: &envFrom
+                - configMapRef: {name: eap-config}
+                - secretRef: {name: eap-secret}
+              readinessProbe: &probe
+                httpGet: {path: /health, port: 5201}
+                initialDelaySeconds: 15
+                periodSeconds: 10
+              livenessProbe:
+                httpGet: {path: /health, port: 5201}
+                initialDelaySeconds: 40
+                periodSeconds: 20
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: iam, namespace: eap}
+    spec:
+      selector: {app: iam}
+      ports: [{name: http, port: 5201, targetPort: 5201}]
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: user, namespace: eap, labels: {app: user}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: user}}
+      template:
+        metadata: {labels: {app: user}}
+        spec:
+          containers:
+            - name: user
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.user.main:app", "--host", "0.0.0.0", "--port", "5202"]
+              ports: [{containerPort: 5202}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5202}, initialDelaySeconds: 15, periodSeconds: 10}
+              livenessProbe: {httpGet: {path: /health, port: 5202}, initialDelaySeconds: 40, periodSeconds: 20}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: user, namespace: eap}
+    spec: {selector: {app: user}, ports: [{name: http, port: 5202, targetPort: 5202}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: tenant, namespace: eap, labels: {app: tenant}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: tenant}}
+      template:
+        metadata: {labels: {app: tenant}}
+        spec:
+          containers:
+            - name: tenant
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.tenant.main:app", "--host", "0.0.0.0", "--port", "5203"]
+              ports: [{containerPort: 5203}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5203}, initialDelaySeconds: 15, periodSeconds: 10}
+              livenessProbe: {httpGet: {path: /health, port: 5203}, initialDelaySeconds: 40, periodSeconds: 20}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: tenant, namespace: eap}
+    spec: {selector: {app: tenant}, ports: [{name: http, port: 5203, targetPort: 5203}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: file, namespace: eap, labels: {app: file}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: file}}
+      template:
+        metadata: {labels: {app: file}}
+        spec:
+          containers:
+            - name: file
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.file.main:app", "--host", "0.0.0.0", "--port", "5204"]
+              ports: [{containerPort: 5204}]
+              envFrom: *envFrom
+              env: [{name: EAP_FILE_DIR, value: /data/files}]
+              volumeMounts: [{name: data, mountPath: /data/files}]
+              readinessProbe: {httpGet: {path: /health, port: 5204}, initialDelaySeconds: 15, periodSeconds: 10}
+          volumes: [{name: data, emptyDir: {}}]
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: file, namespace: eap}
+    spec: {selector: {app: file}, ports: [{name: http, port: 5204, targetPort: 5204}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: notification, namespace: eap, labels: {app: notification}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: notification}}
+      template:
+        metadata: {labels: {app: notification}}
+        spec:
+          containers:
+            - name: notification
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.notification.main:app", "--host", "0.0.0.0", "--port", "5205"]
+              ports: [{containerPort: 5205}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5205}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: notification, namespace: eap}
+    spec: {selector: {app: notification}, ports: [{name: http, port: 5205, targetPort: 5205}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: audit, namespace: eap, labels: {app: audit}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: audit}}
+      template:
+        metadata: {labels: {app: audit}}
+        spec:
+          containers:
+            - name: audit
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.audit.main:app", "--host", "0.0.0.0", "--port", "5206"]
+              ports: [{containerPort: 5206}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5206}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: audit, namespace: eap}
+    spec: {selector: {app: audit}, ports: [{name: http, port: 5206, targetPort: 5206}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: agent-registry, namespace: eap, labels: {app: agent-registry}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: agent-registry}}
+      template:
+        metadata: {labels: {app: agent-registry}}
+        spec:
+          containers:
+            - name: agent-registry
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.agent_registry.main:app", "--host", "0.0.0.0", "--port", "5211"]
+              ports: [{containerPort: 5211}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5211}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: agent-registry, namespace: eap}
+    spec: {selector: {app: agent-registry}, ports: [{name: http, port: 5211, targetPort: 5211}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: agent-lifecycle, namespace: eap, labels: {app: agent-lifecycle}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: agent-lifecycle}}
+      template:
+        metadata: {labels: {app: agent-lifecycle}}
+        spec:
+          containers:
+            - name: agent-lifecycle
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.agent_lifecycle.main:app", "--host", "0.0.0.0", "--port", "5212"]
+              ports: [{containerPort: 5212}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5212}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: agent-lifecycle, namespace: eap}
+    spec: {selector: {app: agent-lifecycle}, ports: [{name: http, port: 5212, targetPort: 5212}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: agent-execution, namespace: eap, labels: {app: agent-execution}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: agent-execution}}
+      template:
+        metadata: {labels: {app: agent-execution}}
+        spec:
+          containers:
+            - name: agent-execution
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.agent_execution.main:app", "--host", "0.0.0.0", "--port", "5213"]
+              ports: [{containerPort: 5213}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5213}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: agent-execution, namespace: eap}
+    spec: {selector: {app: agent-execution}, ports: [{name: http, port: 5213, targetPort: 5213}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: agentops, namespace: eap, labels: {app: agentops}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: agentops}}
+      template:
+        metadata: {labels: {app: agentops}}
+        spec:
+          containers:
+            - name: agentops
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.agentops.main:app", "--host", "0.0.0.0", "--port", "5214"]
+              ports: [{containerPort: 5214}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5214}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: agentops, namespace: eap}
+    spec: {selector: {app: agentops}, ports: [{name: http, port: 5214, targetPort: 5214}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: release-manager, namespace: eap, labels: {app: release-manager}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: release-manager}}
+      template:
+        metadata: {labels: {app: release-manager}}
+        spec:
+          containers:
+            - name: release-manager
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "services.release_manager.main:app", "--host", "0.0.0.0", "--port", "5215"]
+              ports: [{containerPort: 5215}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5215}, initialDelaySeconds: 15, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: release-manager, namespace: eap}
+    spec: {selector: {app: release-manager}, ports: [{name: http, port: 5215, targetPort: 5215}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: dsh-adapter, namespace: eap, labels: {app: dsh-adapter}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: dsh-adapter}}
+      template:
+        metadata: {labels: {app: dsh-adapter}}
+        spec:
+          containers:
+            - name: dsh-adapter
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "runtimes.dsh_adapter.main:app", "--host", "0.0.0.0", "--port", "5221"]
+              ports: [{containerPort: 5221}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5221}, initialDelaySeconds: 10, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: dsh-adapter, namespace: eap}
+    spec: {selector: {app: dsh-adapter}, ports: [{name: http, port: 5221, targetPort: 5221}]}
+
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata: {name: langgraph-adapter, namespace: eap, labels: {app: langgraph-adapter}}
+    spec:
+      replicas: 1
+      selector: {matchLabels: {app: langgraph-adapter}}
+      template:
+        metadata: {labels: {app: langgraph-adapter}}
+        spec:
+          containers:
+            - name: langgraph-adapter
+              image: eap-backend:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "uvicorn", "runtimes.langgraph_adapter.main:app", "--host", "0.0.0.0", "--port", "5222"]
+              ports: [{containerPort: 5222}]
+              envFrom: *envFrom
+              readinessProbe: {httpGet: {path: /health, port: 5222}, initialDelaySeconds: 10, periodSeconds: 10}
+  - apiVersion: v1
+    kind: Service
+    metadata: {name: langgraph-adapter, namespace: eap}
+    spec: {selector: {app: langgraph-adapter}, ports: [{name: http, port: 5222, targetPort: 5222}]}

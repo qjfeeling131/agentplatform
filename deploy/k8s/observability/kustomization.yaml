@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: eap
+
+resources:
+  - prometheus.yaml
+
+# 说明：prometheus.yml / alerts.yml 与 deploy/prometheus/ 保持一致，
+# 修改后请同步到本目录（Kustomize 不允许引用上级目录文件）。
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - prometheus.yml
+      - alerts.yml
+    options:
+      labels:
+        app.kubernetes.io/part-of: eap
