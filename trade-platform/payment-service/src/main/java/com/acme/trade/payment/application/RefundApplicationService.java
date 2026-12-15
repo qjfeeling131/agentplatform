@@ -130,8 +130,6 @@ public class RefundApplicationService {
                 idempotencyKey, requestHash, refund.refundNo(), now));
 
         refund.markProcessing(now, idGenerator.next(EVENT_ID_PREFIX));
-        refundOrderRepository.update(refund);
-        outboxAppender.appendAll(refund.pullEvents());
 
         PaymentChannelPort channel = requireChannel(payment.channelCode());
         MerchantRoute route = merchantRouteResolver.resolveByMerchant(payment.merchantId(), payment.channelCode());
@@ -156,21 +154,20 @@ public class RefundApplicationService {
                 outboxAppender.appendAll(payment.pullEvents());
                 refund.succeed(result.channelRefundNo(), payment.refundedAmount(), now,
                         idGenerator.next(EVENT_ID_PREFIX));
-                refundOrderRepository.update(refund);
-                outboxAppender.appendAll(refund.pullEvents());
                 log.info("退款成功 refundNo={} paymentNo={} amount={}",
                         refund.refundNo(), payment.paymentNo(), refundAmount.amount());
             }
             case FAILED -> {
                 refund.fail(result.errorMessage(), now, idGenerator.next(EVENT_ID_PREFIX));
-                refundOrderRepository.update(refund);
-                outboxAppender.appendAll(refund.pullEvents());
                 log.warn("退款失败 refundNo={} code={} message={}",
                         refund.refundNo(), result.errorCode(), result.errorMessage());
             }
             case PENDING, UNKNOWN -> log.warn("退款结果未定，等待渠道回调或对账 refundNo={} status={}",
                     refund.refundNo(), result.status());
         }
+
+        refundOrderRepository.update(refund);
+        outboxAppender.appendAll(refund.pullEvents());
 
         return RefundView.from(refund);
     }

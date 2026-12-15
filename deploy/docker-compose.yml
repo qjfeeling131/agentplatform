@@ -25,6 +25,8 @@ x-backend: &backend
     EAP_RELEASE_MANAGER_URL: http://release-manager:5215
     EAP_DSH_ADAPTER_URL: http://dsh-adapter:5221
     EAP_LANGGRAPH_ADAPTER_URL: http://langgraph-adapter:5222
+    EAP_ORDER_URL: ${EAP_ORDER_URL:-http://order-service:8081}
+    EAP_PAYMENT_URL: ${EAP_PAYMENT_URL:-http://payment-service:8082}
     JWT_SECRET: ${JWT_SECRET:-eap-local-jwt-secret}
     EAP_INTERNAL_TOKEN: ${EAP_INTERNAL_TOKEN:-eap-local-internal-token}
     EAP_DEMO_PASSWORD: ${EAP_DEMO_PASSWORD:-eap123456}
@@ -221,6 +223,48 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  order-service:
+    build:
+      context: ../trade-platform
+      dockerfile: order-service/Dockerfile.runtime
+    container_name: order-service
+    environment:
+      ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_center
+      ORDER_DB_USER: order_center
+      ORDER_DB_PASSWORD: order_center
+      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
+      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+    ports:
+      - "18081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - eap
+
+  payment-service:
+    build:
+      context: ../trade-platform
+      dockerfile: payment-service/Dockerfile.runtime
+    container_name: payment-service
+    environment:
+      PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_center
+      PAYMENT_DB_USER: payment_center
+      PAYMENT_DB_PASSWORD: payment_center
+      ORDER_CENTER_BASE_URL: http://order-service:8081
+      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
+      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+      TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
+    ports:
+      - "18082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      order-service:
+        condition: service_started
+    networks:
+      - eap
 
   admin-console:
     build:

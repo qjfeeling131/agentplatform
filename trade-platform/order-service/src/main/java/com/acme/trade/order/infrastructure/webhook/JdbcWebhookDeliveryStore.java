@@ -54,7 +54,9 @@ public class JdbcWebhookDeliveryStore {
     public Optional<String> findNotifyUrl(String orderNo) {
         List<String> urls = jdbcTemplate.query(SELECT_NOTIFY_URL,
                 (rs, rowNum) -> rs.getString("notify_url"), orderNo);
-        return urls.stream().findFirst().filter(url -> url != null && !url.isBlank());
+        return urls.stream()
+                .filter(url -> url != null && !url.isBlank())
+                .findFirst();
     }
 
     public void enqueue(String eventId, String eventType, String orderNo, String targetUrl,

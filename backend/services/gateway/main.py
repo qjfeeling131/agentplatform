@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from eap_platform import config
+from eap_platform.auth import decode_token
 from eap_platform.metrics import MetricsMiddleware, metrics_response
 from eap_platform.openapi import merged_spec
 from eap_platform.response import TraceMiddleware
@@ -31,6 +32,9 @@ ROUTES = [
     ("/api/v1/agent-execution", "agent-execution"),
     ("/api/v1/agentops", "agentops"),
     ("/api/v1/release-manager", "release-manager"),
+    ("/api/v1/orders", "order"),
+    ("/api/v1/payments", "payment"),
+    ("/api/v1/refunds", "payment"),
 ]
 
 ALIASES = {
@@ -180,6 +184,25 @@ async def proxy(full_path: str, request: Request):
                "x-internal-token", "x-tenant-id"}
     headers = {k: v for k, v in request.headers.items() if k.lower() not in blocked}
     headers["x-trace-id"] = _trace(request)
+
+    # 公共交易服务（订单中心/支付中心）信任网关注入的应用上下文：
+    # 从 EAP 访问令牌解析 app_id / tenant_id，注入 X-App-Id / X-Tenant-Id，
+    # 下游 Java 服务不再接收客户端伪造的租户头（已在 blocked 中剔除）。
+    if service in ("order", "payment"):
+        auth_header = request.headers.get("authorization", "")
+        if not auth_header.lower().startswith("bearer "):
+            return _error(request, 401, "AUTH_001", "缺少身份凭证")
+        try:
+            payload = decode_token(auth_header[7:].strip())
+        except Exception:
+            return _error(request, 401, "AUTH_002", "身份凭证无效或已过期")
+        app_id = payload.get("app_id") or ""
+        tenant_id = payload.get("tenant_id") or ""
+        if not app_id or not tenant_id:
+            return _error(request, 401, "AUTH_003", "身份凭证缺少应用或租户上下文")
+        headers["x-app-id"] = app_id
+        headers["x-tenant-id"] = tenant_id
+
     body = await request.body()
 
     client = httpx.AsyncClient(timeout=None, trust_env=False)

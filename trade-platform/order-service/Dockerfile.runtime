@@ -1,0 +1,7 @@
+# 联调运行时镜像：直接使用本地已构建的 jar，避免容器内重复 maven 构建。
+# build context 为 trade-platform 根目录。
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY order-service/target/order-service-1.0.0.jar app.jar
+EXPOSE 8081
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
