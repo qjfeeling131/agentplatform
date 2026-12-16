@@ -135,6 +135,16 @@ public final class InMemory {
             // 测试替身无需记录失败状态
         }
 
+        @Override
+        public List<OutboxMessage> fetchDeadLetters(int limit) {
+            return List.of();
+        }
+
+        @Override
+        public boolean requeueDeadLetter(String eventId, Instant now) {
+            return false;
+        }
+
         public List<OutboxMessage> messages() {
             return List.copyOf(messages);
         }
