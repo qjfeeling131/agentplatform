@@ -74,6 +74,29 @@ public final class InMemory {
                             && !payment.paidAt().isBefore(from) && payment.paidAt().isBefore(to))
                     .toList();
         }
+
+        @Override
+        public List<PaymentOrder> listStuckBefore(Instant updatedBefore, int limit) {
+            return orders.values().stream()
+                    .filter(payment -> "PAYING".equals(payment.status().name())
+                            || "UNKNOWN".equals(payment.status().name()))
+                    .filter(payment -> payment.updatedAt() != null && payment.updatedAt().isBefore(updatedBefore))
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public List<PaymentOrder> listUnresolvedBetween(String appId, String tenantId, Instant from,
+                                                        Instant to, String channelCode) {
+            return orders.values().stream()
+                    .filter(payment -> payment.appId().equals(appId) && payment.tenantId().equals(tenantId))
+                    .filter(payment -> payment.channelCode().equals(channelCode))
+                    .filter(payment -> !"SUCCEEDED".equals(payment.status().name())
+                            && !"CLOSED".equals(payment.status().name()))
+                    .filter(payment -> payment.createdAt() != null
+                            && !payment.createdAt().isBefore(from) && payment.createdAt().isBefore(to))
+                    .toList();
+        }
     }
 
     public static final class PaymentAttemptRepository
@@ -178,6 +201,16 @@ public final class InMemory {
         @Override
         public void markFailed(String eventId, Instant nextAttemptAt, String error) {
             // 测试替身
+        }
+
+        @Override
+        public List<OutboxMessage> fetchDeadLetters(int limit) {
+            return List.of();
+        }
+
+        @Override
+        public boolean requeueDeadLetter(String eventId, Instant now) {
+            return false;
         }
 
         public List<OutboxMessage> messages() {

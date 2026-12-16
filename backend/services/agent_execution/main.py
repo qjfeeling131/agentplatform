@@ -1,10 +1,12 @@
 """AEP Agent Execution Platform：统一执行入口、双引擎路由、SSE 与执行生命周期。"""
 import json
 import os
+import queue
 import sys
 import threading
 import time
-from datetime import datetime
+import traceback
+from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -22,10 +24,67 @@ from eap_platform.tools import now_iso, utcnow
 db = PgDb("agent-execution")
 ADAPTER_SERVICE = {"DSH": "dsh-adapter", "LANGGRAPH": "langgraph-adapter"}
 
+MONITOR_WORKERS = int(os.getenv("EAP_MONITOR_WORKERS", "16"))
+MONITOR_QUEUE_SIZE = int(os.getenv("EAP_MONITOR_QUEUE_SIZE", "256"))
+EXECUTION_TIMEOUT_SECONDS = int(os.getenv("EAP_EXECUTION_TIMEOUT_SECONDS", "300"))
+ADAPTER_RETRY_ATTEMPTS = int(os.getenv("EAP_ADAPTER_RETRY_ATTEMPTS", "3"))
+
+
+class BoundedMonitorExecutor:
+    """固定 worker + 有界队列的执行监控池，替代“每执行一个裸线程”，防止资源耗尽。"""
+
+    def __init__(self, workers: int, queue_size: int):
+        self._workers = max(1, workers)
+        self._queue = queue.Queue(maxsize=max(1, queue_size))
+        self._started = False
+        self._lock = threading.Lock()
+
+    def start(self):
+        with self._lock:
+            if self._started:
+                return
+            self._started = True
+            for index in range(self._workers):
+                threading.Thread(target=self._loop, daemon=True,
+                                 name=f"aep-monitor-{index}").start()
+
+    def _loop(self):
+        while True:
+            fn, args = self._queue.get()
+            try:
+                fn(*args)
+            except Exception:
+                traceback.print_exc()
+            finally:
+                self._queue.task_done()
+
+    def submit(self, fn, *args):
+        try:
+            self._queue.put_nowait((fn, args))
+        except queue.Full:
+            raise ApiError("UPSTREAM_001", "执行监控队列已满，请稍后重试", status=503)
+
+
+monitor_executor = BoundedMonitorExecutor(MONITOR_WORKERS, MONITOR_QUEUE_SIZE)
+
+
+def post_with_retry(url: str, body: dict, attempts: int = ADAPTER_RETRY_ATTEMPTS):
+    """适配器调用的有限重试：create 使用固定 execution_id、start 幂等，重复调用安全。"""
+    delay = 0.2
+    for attempt in range(1, attempts + 1):
+        try:
+            return client.post(url, body)
+        except ApiError:
+            if attempt >= attempts:
+                raise
+            time.sleep(delay)
+            delay *= 2
+
 
 def seed():
-    with db.session(system=True) as s:
-        s.execute("SELECT 1")
+    # 启动有界监控线程池，并恢复服务重启前未完成的执行。
+    monitor_executor.start()
+    recover_unfinished()
 
 
 app = create_app("agent-execution", db, seed=seed, outbox=True)
@@ -86,16 +145,22 @@ def _insert_event(s, task_id: str, tenant_id: str, event: dict):
     )
 
 
-def _monitor(task_id: str, adapter_url: str, engine_execution_id: str, trace_id: str):
-    """后台轮询引擎执行状态，落库并上报 AgentOps。"""
+def _monitor(task_id, adapter_url, engine_execution_id, trace_id, deadline):
+    """后台轮询引擎执行状态，落库并上报 AgentOps；带执行超时与轮询错误退避。"""
     final = None
     processed_seq = 0
+    errors = 0
     while True:
+        if utcnow() >= deadline:
+            _timeout_execution(task_id, adapter_url, engine_execution_id, trace_id)
+            return
         try:
             detail = client.get(f"{adapter_url}/internal/executions/{engine_execution_id}")
             events = client.get(f"{adapter_url}/internal/executions/{engine_execution_id}/events?after={processed_seq}")
+            errors = 0
         except ApiError:
-            time.sleep(1)
+            errors += 1
+            time.sleep(min(0.2 * (2 ** min(errors, 4)), 5.0))
             continue
         new_events = events.get("events") or []
         if new_events:
@@ -108,7 +173,76 @@ def _monitor(task_id: str, adapter_url: str, engine_execution_id: str, trace_id:
             final = detail
             break
         time.sleep(0.2)
+    _finalize_execution(task_id, adapter_url, engine_execution_id, trace_id, final, processed_seq)
 
+
+def _timeout_execution(task_id, adapter_url, engine_execution_id, trace_id):
+    """执行超时：取消引擎侧执行，标记 FAILED/TIMEOUT 并上报，保证状态可收敛。"""
+    client.post_silent(f"{adapter_url}/internal/executions/{engine_execution_id}/cancel", {})
+    finished = utcnow()
+    with db.session(system=True) as s:
+        task = s.fetch_one("SELECT * FROM execution_task WHERE id=%s", (task_id,))
+        if not task or task["execution_status"] in ("SUCCEEDED", "FAILED", "CANCELLED"):
+            return
+        started = task["started_at"] or task["created_at"]
+        duration_ms = int((finished - started).total_seconds() * 1000) if started else None
+        message = f"执行超过 {EXECUTION_TIMEOUT_SECONDS} 秒未结束，已超时取消"
+        s.execute(
+            """UPDATE execution_task
+               SET execution_status='FAILED', error_code='TIMEOUT', error_message=%s,
+                   finished_at=%s, duration_ms=%s WHERE id=%s""",
+            (message, finished, duration_ms, task_id),
+        )
+        record_audit(s, {"tenant_id": str(task["tenant_id"]),
+                         "user_id": str(task["user_id"]) if task["user_id"] else None,
+                         "username": "aep"}, "execution.failed", "execution_task", task_id,
+                     after={"status": "FAILED", "error_code": "TIMEOUT", "duration_ms": duration_ms})
+        enqueue(s, "execution", task_id, str(task["tenant_id"]), "execution.completed", {
+            "execution_id": task_id, "agent_id": str(task["agent_id"]),
+            "agent_version_id": str(task["agent_version_id"]), "engine_type": task["engine_type"],
+            "status": "FAILED", "trace_id": trace_id, "duration_ms": duration_ms,
+        })
+    client.post_silent(client.service("agentops", "/internal/executions/report"), {
+        "execution_id": task_id, "tenant_id": str(task["tenant_id"]), "agent_id": str(task["agent_id"]),
+        "agent_version_id": str(task["agent_version_id"]), "engine_type": task["engine_type"],
+        "user_id": str(task["user_id"]) if task["user_id"] else None,
+        "session_id": task["session_id"], "trace_id": trace_id, "status": "FAILED",
+        "finished_at": finished.isoformat(), "duration_ms": duration_ms,
+        "error_code": "TIMEOUT", "usage": {}, "result": None,
+    })
+
+
+def recover_unfinished():
+    """服务重启后恢复未完成执行的监控；创建中断（无引擎执行ID）的直接标记失败。"""
+    try:
+        with db.session(system=True) as s:
+            rows = s.fetch_all(
+                "SELECT * FROM execution_task WHERE execution_status IN ('PENDING','QUEUED','RUNNING')")
+    except Exception:
+        traceback.print_exc()
+        return
+    for row in rows:
+        task_id = str(row["id"])
+        engine_execution_id = row["engine_execution_id"]
+        if not engine_execution_id:
+            with db.session(system=True) as s:
+                s.execute(
+                    """UPDATE execution_task SET execution_status='FAILED', error_code='INTERRUPTED',
+                       error_message='服务重启导致执行中断', finished_at=NOW() WHERE id=%s""",
+                    (task_id,),
+                )
+            continue
+        adapter_url = client.service(ADAPTER_SERVICE.get(row["engine_type"], "dsh-adapter"), "")
+        deadline = (row["created_at"] or utcnow()) + timedelta(seconds=EXECUTION_TIMEOUT_SECONDS)
+        try:
+            monitor_executor.submit(_monitor, task_id, adapter_url, engine_execution_id,
+                                    row["trace_id"], deadline)
+        except ApiError:
+            # 队列满时停止提交，剩余执行留待人工介入处理。
+            break
+
+
+def _finalize_execution(task_id, adapter_url, engine_execution_id, trace_id, final, processed_seq):
     with db.session(system=True) as s:
         task = s.fetch_one("SELECT * FROM execution_task WHERE id=%s", (task_id,))
         result_payload = client.get_soft(
@@ -198,7 +332,7 @@ def create_execution(request: Request, payload: dict = Body(default=None),
                      after={"agent_id": agent_id, "engine": engine,
                             "matched_rule": route.get("matched_rule")})
     adapter_url = client.service(adapter_service, "")
-    created = client.post(f"{adapter_url}/internal/executions", {
+    created = post_with_retry(f"{adapter_url}/internal/executions", {
         "execution_id": task_id,
         "tenant_id": ctx["tenant_id"],
         "agent_id": agent_id,
@@ -216,9 +350,20 @@ def create_execution(request: Request, payload: dict = Body(default=None),
             "UPDATE execution_task SET engine_execution_id=%s, execution_status='QUEUED' WHERE id=%s",
             (engine_execution_id, task_id),
         )
-    client.post(f"{adapter_url}/internal/executions/{engine_execution_id}/start", {})
-    threading.Thread(target=_monitor, args=(task_id, adapter_url, engine_execution_id, trace_id),
-                     daemon=True).start()
+    post_with_retry(f"{adapter_url}/internal/executions/{engine_execution_id}/start", {})
+    deadline = utcnow() + timedelta(seconds=EXECUTION_TIMEOUT_SECONDS)
+    try:
+        monitor_executor.submit(_monitor, task_id, adapter_url, engine_execution_id, trace_id, deadline)
+    except ApiError:
+        # 监控资源不足时取消引擎执行并标记失败，避免执行无人跟踪。
+        client.post_silent(f"{adapter_url}/internal/executions/{engine_execution_id}/cancel", {})
+        with db.session(tenant_id=ctx["tenant_id"]) as s:
+            s.execute(
+                """UPDATE execution_task SET execution_status='FAILED', error_code='OVERLOADED',
+                   error_message='执行监控资源不足，已拒绝执行', finished_at=NOW() WHERE id=%s""",
+                (task_id,),
+            )
+        raise
     with db.session(tenant_id=ctx["tenant_id"]) as s:
         row = s.fetch_one("SELECT * FROM execution_task WHERE id=%s", (task_id,))
     return ok(request, {**task_json(row), "routing": route})

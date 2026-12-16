@@ -22,8 +22,9 @@ import java.util.List;
 /**
  * 支付对账用例。
  *
- * <p>首期落地“批次 + 明细 + 本地流水核对”骨架：把指定账期的本地成功支付流水写入对账明细并标记 MATCHED，
- * 渠道账单文件解析、差异挂账与补偿任务留待接入具体渠道后补齐。</p>
+ * <p>首期落地“批次 + 明细 + 本地流水核对”：成功流水标记 MATCHED，账期内未成功且未关闭的
+ * 支付单（UNKNOWN/PAYING/FAILED/CREATED）标记 UNRESOLVED 差异并计入 mismatched，
+ * 供渠道账单解析与人工核对；渠道账单文件解析与自动补偿留待接入具体渠道后补齐。</p>
  */
 @Service
 public class ReconciliationApplicationService {
@@ -71,12 +72,24 @@ public class ReconciliationApplicationService {
                     payment.amount().amount(), payment.amount().amount(), "MATCHED", "本地流水核对");
             matched++;
         }
-        int mismatched = 0;
-        reconciliationRepository.finishBatch(batchNo, payments.size(), matched, mismatched, now);
 
-        log.info("对账批次处理完成 batchNo={} bizDate={} channel={} total={} matched={}",
-                batchNo, date, channelCode, payments.size(), matched);
+        // 账期内未成功且未关闭的支付单属于待核查差异：渠道可能已扣款但本地未确认，
+        // 不能简单当作无差异，必须挂账等待渠道账单或人工核对。
+        List<PaymentOrder> unresolved = paymentOrderRepository.listUnresolvedBetween(
+                context.appId(), context.tenantId(), from, to, channelCode);
+        int mismatched = 0;
+        for (PaymentOrder payment : unresolved) {
+            reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                    payment.amount().amount(), 0L, "UNRESOLVED",
+                    "本地状态 " + payment.status() + "，待渠道账单核对");
+            mismatched++;
+        }
+        int total = matched + mismatched;
+        reconciliationRepository.finishBatch(batchNo, total, matched, mismatched, now);
+
+        log.info("对账批次处理完成 batchNo={} bizDate={} channel={} total={} matched={} mismatched={}",
+                batchNo, date, channelCode, total, matched, mismatched);
         return new ReconciliationBatchView(batchNo, date.toString(), channelCode,
-                payments.size(), matched, mismatched, now);
+                total, matched, mismatched, now);
     }
 }
