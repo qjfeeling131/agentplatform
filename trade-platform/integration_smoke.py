@@ -43,7 +43,7 @@ def doc_of(fn):
     return doc.strip().splitlines()[0]
 
 
-def req(method, path, body=None, token=None, idem=None, base=GW, timeout=20):
+def req(method, path, body=None, token=None, idem=None, base=GW, timeout=20, headers=None):
     url = base + path
     data = json.dumps(body).encode("utf-8") if body is not None else None
     r = urllib.request.Request(url, data=data, method=method)
@@ -53,6 +53,8 @@ def req(method, path, body=None, token=None, idem=None, base=GW, timeout=20):
         r.add_header("Authorization", "Bearer " + token)
     if idem:
         r.add_header("Idempotency-Key", idem)
+    for key, value in (headers or {}).items():
+        r.add_header(key, value)
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:
             return resp.status, resp.read().decode("utf-8")
@@ -95,6 +97,20 @@ def s03_direct_order_without_context_rejected():
     }
     st, _ = req("POST", "/api/v1/orders", body, idem="DIRECT-REJECT-" + uniq, base=ORDER_DIRECT)
     return st in (400, 401), f"status={st} (expected 400/401, context missing)"
+
+
+def s03b_direct_order_with_forged_context_rejected():
+    """直连订单中心、伪造 X-App-Id/X-Tenant-Id 但无签名应被拒绝（401）。"""
+    body = {
+        "bizType": "SMOKE", "bizOrderNo": "DIRECT-FORGED-" + uniq,
+        "currency": "CNY",
+        "amount": {"totalAmount": 100, "discountAmount": 0, "payableAmount": 100},
+        "items": [{"bizItemId": "x", "name": "x", "quantity": 1, "unitAmount": 100, "totalAmount": 100}],
+        "expireAt": ORDER_EXPIRE,
+    }
+    st, _ = req("POST", "/api/v1/orders", body, idem="DIRECT-FORGED-" + uniq, base=ORDER_DIRECT,
+                headers={"X-App-Id": "forged-app", "X-Tenant-Id": "forged-tenant"})
+    return st == 401, f"status={st} (expected 401, signature missing)"
 
 
 def s04_create_order_via_gateway():
@@ -187,6 +203,7 @@ STEPS = [
     s01_gateway_blocks_unauthenticated,
     s02_login,
     s03_direct_order_without_context_rejected,
+    s03b_direct_order_with_forged_context_rejected,
     s04_create_order_via_gateway,
     s05_create_payment,
     s06_pay_with_mock_channel,

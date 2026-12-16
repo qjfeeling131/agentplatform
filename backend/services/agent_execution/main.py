@@ -1,9 +1,11 @@
 """AEP Agent Execution Platform：统一执行入口、双引擎路由、SSE 与执行生命周期。"""
+import atexit
 import json
 import os
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -21,6 +23,11 @@ from eap_platform.tools import now_iso, utcnow
 
 db = PgDb("agent-execution")
 ADAPTER_SERVICE = {"DSH": "dsh-adapter", "LANGGRAPH": "langgraph-adapter"}
+# 有界监控线程池：避免每个执行创建独立线程，线程数可通过环境变量调整。
+MONITOR_WORKERS = max(1, int(os.getenv("EAP_EXECUTION_MONITOR_WORKERS", "8")))
+_monitor_pool = ThreadPoolExecutor(max_workers=MONITOR_WORKERS, thread_name_prefix="aep-monitor")
+_STOP_MONITORS = threading.Event()
+atexit.register(_STOP_MONITORS.set)
 
 
 def seed():
@@ -90,7 +97,13 @@ def _monitor(task_id: str, adapter_url: str, engine_execution_id: str, trace_id:
     """后台轮询引擎执行状态，落库并上报 AgentOps。"""
     final = None
     processed_seq = 0
+    deadline = time.time() + float(os.getenv("EAP_EXECUTION_MAX_SECONDS", "3600"))
     while True:
+        if _STOP_MONITORS.is_set():
+            return
+        if time.time() > deadline:
+            final = {"status": "FAILED", "error": "执行超时", "started_at": None, "finished_at": None}
+            break
         try:
             detail = client.get(f"{adapter_url}/internal/executions/{engine_execution_id}")
             events = client.get(f"{adapter_url}/internal/executions/{engine_execution_id}/events?after={processed_seq}")
@@ -217,8 +230,7 @@ def create_execution(request: Request, payload: dict = Body(default=None),
             (engine_execution_id, task_id),
         )
     client.post(f"{adapter_url}/internal/executions/{engine_execution_id}/start", {})
-    threading.Thread(target=_monitor, args=(task_id, adapter_url, engine_execution_id, trace_id),
-                     daemon=True).start()
+    _monitor_pool.submit(_monitor, task_id, adapter_url, engine_execution_id, trace_id)
     with db.session(tenant_id=ctx["tenant_id"]) as s:
         row = s.fetch_one("SELECT * FROM execution_task WHERE id=%s", (task_id,))
     return ok(request, {**task_json(row), "routing": route})

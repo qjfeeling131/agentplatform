@@ -53,6 +53,19 @@ def internal_token() -> str:
     return env("EAP_INTERNAL_TOKEN", "eap-local-internal-token")
 
 
+def trade_gateway_secret() -> str:
+    """网关访问 Java 交易服务时使用的内部签名密钥。
+
+    与交易服务共享；生产环境必须通过密钥管理系统注入，不能使用默认值。
+    """
+    return env("TRADE_GATEWAY_SECRET", env("TRADE_INTERNAL_SECRET", "dev-internal-secret-change-me"))
+
+
+def redis_url() -> str:
+    """可选 Redis 地址；配置后网关使用共享限流，否则退回单进程内存限流。"""
+    return env("EAP_REDIS_URL", "")
+
+
 def access_token_ttl() -> int:
     return int(env("EAP_ACCESS_TOKEN_TTL", "43200"))  # 12 小时
 

@@ -6,6 +6,7 @@ image:
   pullPolicy: IfNotPresent
 
 postgres:
+  # 生产使用托管 PostgreSQL 16；需预先创建 eap、order_center、payment_center 三个数据库及账号。
   host: postgres
   port: 5432
   user: eap
@@ -15,6 +16,38 @@ postgres:
 secrets:
   jwtSecret: change-me-eap-jwt-secret
   internalToken: change-me-eap-internal-token
+
+trade:
+  internalSecret: change-me-trade-internal-secret
+  gatewaySecret: change-me-trade-gateway-secret
+  webhookSecret: change-me-trade-webhook-secret
+  credentialKey: change-me-trade-credential-key
+  order:
+    replicas: 1
+    image: eap-order-service
+    tag: latest
+    port: 8081
+    dbName: order_center
+    dbUser: order_center
+    dbPassword: change-me-order-db-password
+  payment:
+    replicas: 1
+    image: eap-payment-service
+    tag: latest
+    port: 8082
+    dbName: payment_center
+    dbUser: payment_center
+    dbPassword: change-me-payment-db-password
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  port: 6379
+
+engine:
+  # 配置后 Adapter 转发到真实引擎；为空使用内置模拟器
+  dshBaseUrl: ""
+  langgraphBaseUrl: ""
 
 gateway:
   replicas: 1

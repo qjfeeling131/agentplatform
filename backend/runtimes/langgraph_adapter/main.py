@@ -5,7 +5,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from runtimes.runtime_api import build_adapter_app
-from runtimes.runtime_common import RuntimeAdapter
+from runtimes.runtime_common import RemoteRuntimeAdapter, RuntimeAdapter
 
 
 class LangGraphSimulator(RuntimeAdapter):
@@ -50,4 +50,12 @@ class LangGraphSimulator(RuntimeAdapter):
         return [plan, retrieve, usage, generate, finish]
 
 
-app = build_adapter_app("langgraph-adapter", LangGraphSimulator())
+def build():
+    base_url = os.getenv("LANGGRAPH_BASE_URL", "").rstrip("/")
+    if base_url:
+        return RemoteRuntimeAdapter("LANGGRAPH", base_url,
+                                    os.getenv("LANGGRAPH_ENGINE_VERSION", "0.2"))
+    return LangGraphSimulator()
+
+
+app = build_adapter_app("langgraph-adapter", build())

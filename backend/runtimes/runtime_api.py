@@ -76,6 +76,7 @@ def build_adapter_app(service_name: str, adapter: RuntimeAdapter):
             cursor = int(after)
             idle = 0.0
             while True:
+                record.refresh()
                 events = [e for e in record.events if e["seq"] > cursor]
                 for event in events:
                     cursor = event["seq"]

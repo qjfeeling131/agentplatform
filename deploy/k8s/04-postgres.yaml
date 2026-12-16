@@ -51,6 +51,16 @@ spec:
                 secretKeyRef:
                   name: eap-secret
                   key: EAP_PG_PASSWORD
+            - name: ORDER_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eap-secret
+                  key: ORDER_DB_PASSWORD
+            - name: PAYMENT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eap-secret
+                  key: PAYMENT_DB_PASSWORD
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", "postgres", "-d", "postgres"]

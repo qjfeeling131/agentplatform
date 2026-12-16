@@ -5,7 +5,9 @@ resources:
   - 01-config.yaml
   - 04-postgres.yaml
   - 05-networkpolicy.yaml
+  - 06-redis.yaml
   - 10-services.yaml
+  - 12-trade.yaml
   - 20-gateway.yaml
   - 30-web.yaml
   - 40-ingress.yaml

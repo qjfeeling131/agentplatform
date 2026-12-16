@@ -1,8 +1,10 @@
-"""双引擎统一 Runtime 协议的公共模拟实现。
+"""双引擎统一 Runtime 协议的公共实现。
 
 Adapter 对外暴露 createExecution / startExecution / getExecution / cancelExecution /
 streamExecution / getExecutionResult / healthCheck，AEP 只依赖该协议。
-真实引擎接入时替换 _simulate 的步骤实现即可，协议保持不变。
+
+默认使用内置模拟器；配置 DSH_BASE_URL / LANGGRAPH_BASE_URL 后，Adapter 会把同一套
+协议请求转发给真实引擎，平台侧无需修改。
 """
 import json
 import os
@@ -10,6 +12,12 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
+
+import httpx
+
+from eap_platform import config
+from eap_platform.errors import ApiError
+from eap_platform.response import current_trace_id
 
 
 def now_iso() -> str:
@@ -71,6 +79,10 @@ class ExecutionRecord:
             "finished_at": self.finished_at,
             "event_count": len(self.events),
         }
+
+    def refresh(self):
+        """本地记录无需刷新；远程记录覆盖该方法拉取最新状态。"""
+        return self
 
 
 class RuntimeAdapter:
@@ -152,3 +164,110 @@ class RuntimeAdapter:
                 "active_executions": sum(1 for r in self.records.values()
                                          if r.status in ("PENDING", "QUEUED", "RUNNING")),
                 "time": now_iso()}
+
+
+class RemoteExecutionRecord:
+    """真实引擎执行的本地视图：每次读取都从引擎拉取最新快照与事件。"""
+
+    def __init__(self, adapter: "RemoteRuntimeAdapter", execution_id: str):
+        self.adapter = adapter
+        self.id = execution_id
+        self.events = []
+        self.status = "PENDING"
+        self.result = None
+        self.usage = {}
+        self.error = None
+        self._data = {}
+
+    def _apply(self, data: dict):
+        self._data = data or {}
+        self.status = self._data.get("status") or self.status
+        self.result = self._data.get("result")
+        self.usage = self._data.get("usage") or {}
+        self.error = self._data.get("error")
+
+    def refresh(self):
+        self._apply(self.adapter._get(f"/internal/executions/{self.id}"))
+        try:
+            events = self.adapter._get(f"/internal/executions/{self.id}/events?after=0")
+        except Exception:
+            events = {"events": []}
+        self.events = events.get("events") or []
+        return self
+
+    def snapshot(self) -> dict:
+        if self._data:
+            return self._data
+        return {"execution_id": self.id, "status": self.status, "result": self.result,
+                "usage": self.usage, "error": self.error, "event_count": len(self.events)}
+
+
+class RemoteRuntimeAdapter:
+    """把真实引擎适配为统一 Runtime 协议。"""
+
+    def __init__(self, engine: str, base_url: str, version: str = "external"):
+        self.engine = engine
+        self.version = version
+        self.base_url = base_url.rstrip("/")
+        self._client = httpx.Client(timeout=30.0, trust_env=False)
+
+    def _headers(self) -> dict:
+        return {
+            "x-internal-token": config.internal_token(),
+            "x-trace-id": current_trace_id() or "trace_adapter",
+        }
+
+    def _request(self, method: str, path: str, body=None):
+        try:
+            response = self._client.request(method, self.base_url + path,
+                                            headers=self._headers(), json=body)
+        except Exception as exc:
+            raise ApiError.upstream(f"真实引擎不可用：{exc}")
+        if response.status_code == 404:
+            raise KeyError(path)
+        if response.status_code >= 400:
+            raise ApiError.upstream(f"真实引擎返回 {response.status_code}: {response.text[:300]}")
+        payload = response.json()
+        return payload.get("data", payload)
+
+    def _get(self, path: str, default=None):
+        try:
+            return self._request("GET", path)
+        except KeyError:
+            if default is not None:
+                return default
+            raise
+        except ApiError:
+            if default is not None:
+                return default
+            raise
+
+    def _post(self, path: str, body=None):
+        return self._request("POST", path, body or {})
+
+    def create(self, payload: dict) -> RemoteExecutionRecord:
+        data = self._post("/internal/executions", payload)
+        record = RemoteExecutionRecord(self, data.get("execution_id") or "")
+        record._apply(data)
+        return record
+
+    def start(self, execution_id: str) -> RemoteExecutionRecord:
+        self._post(f"/internal/executions/{execution_id}/start", {})
+        return self.get(execution_id)
+
+    def get(self, execution_id: str) -> RemoteExecutionRecord:
+        return RemoteExecutionRecord(self, execution_id).refresh()
+
+    def cancel(self, execution_id: str) -> RemoteExecutionRecord:
+        self._post(f"/internal/executions/{execution_id}/cancel", {})
+        return self.get(execution_id)
+
+    @property
+    def health(self):
+        try:
+            info = self._request("GET", "/internal/engines/info")
+            return {"status": "ok", "engine": self.engine, "version": self.version,
+                    "info": info, "time": now_iso()}
+        except Exception as exc:
+            return {"status": "down", "engine": self.engine, "version": self.version,
+                    "error": str(exc), "time": now_iso()}

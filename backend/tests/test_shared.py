@@ -60,6 +60,18 @@ def test_password_hash_and_verify():
     assert not verify_password("wrong", stored)
 
 
+def test_trade_gateway_signature_contract():
+    from services.gateway.main import _trade_signature
+
+    signature = _trade_signature("secret", "1700000000", "post",
+                                 "/api/v1/orders", "app-1", "tenant-1")
+    assert signature == "3cdef51b861cad5ba8746126ce2b976fdb189aaef50f5dd5d3bf0fa59de82113"
+    assert signature == _trade_signature("secret", "1700000000", "POST",
+                                         "/api/v1/orders", "app-1", "tenant-1")
+    assert signature != _trade_signature("secret", "1700000000", "POST",
+                                         "/api/v1/payments", "app-1", "tenant-1")
+
+
 def test_version_bump():
     assert version_bump("1.0.0") == "1.0.1"
     assert version_bump("1.9.9") == "1.9.10"
