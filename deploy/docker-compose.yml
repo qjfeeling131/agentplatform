@@ -31,6 +31,7 @@ x-backend: &backend
     EAP_INTERNAL_TOKEN: ${EAP_INTERNAL_TOKEN:-eap-local-internal-token}
     EAP_DEMO_PASSWORD: ${EAP_DEMO_PASSWORD:-eap123456}
     EAP_GATEWAY_RATE_LIMIT: ${EAP_GATEWAY_RATE_LIMIT:-600}
+    TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
   depends_on:
     postgres:
       condition: service_healthy
@@ -46,6 +47,8 @@ services:
       POSTGRES_PASSWORD: ${EAP_PG_SUPER_PASSWORD:-postgres123}
       POSTGRES_DB: postgres
       EAP_PG_PASSWORD: ${EAP_PG_PASSWORD:-eap123456}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_center}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_center}
     ports:
       - "5433:5432"
     volumes:
@@ -225,6 +228,7 @@ services:
       start_period: 10s
 
   order-service:
+    image: eap-order-service:latest
     build:
       context: ../trade-platform
       dockerfile: order-service/Dockerfile.runtime
@@ -232,11 +236,11 @@ services:
     environment:
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_center
       ORDER_DB_USER: order_center
-      ORDER_DB_PASSWORD: order_center
-      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
-      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_center}
+      TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
+      TRADE_WEBHOOK_SECRET: ${TRADE_WEBHOOK_SECRET:-dev-webhook-secret-change-me}
     ports:
-      - "18081:8081"
+      - "127.0.0.1:18081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -244,6 +248,7 @@ services:
       - eap
 
   payment-service:
+    image: eap-payment-service:latest
     build:
       context: ../trade-platform
       dockerfile: payment-service/Dockerfile.runtime
@@ -251,13 +256,13 @@ services:
     environment:
       PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_center
       PAYMENT_DB_USER: payment_center
-      PAYMENT_DB_PASSWORD: payment_center
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_center}
       ORDER_CENTER_BASE_URL: http://order-service:8081
-      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
-      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
-      TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
+      TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
+      TRADE_WEBHOOK_SECRET: ${TRADE_WEBHOOK_SECRET:-dev-webhook-secret-change-me}
+      TRADE_CREDENTIAL_KEY: ${TRADE_CREDENTIAL_KEY:-dev-credential-key-change-me}
     ports:
-      - "18082:8082"
+      - "127.0.0.1:18082:8082"
     depends_on:
       postgres:
         condition: service_healthy

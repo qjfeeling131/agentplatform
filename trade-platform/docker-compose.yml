@@ -45,7 +45,7 @@ services:
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       order-db:
         condition: service_healthy
@@ -64,7 +64,7 @@ services:
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
       TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     depends_on:
       payment-db:
         condition: service_healthy

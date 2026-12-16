@@ -29,8 +29,9 @@ spring:
 
 trade:
   internal:
-    # 与订单中心共享的事件签名密钥，生产环境必须通过环境变量注入
+    # 与网关、订单中心共享的上下文及事件签名密钥，生产环境必须通过环境变量注入
     shared-secret: ${TRADE_INTERNAL_SECRET:dev-internal-secret-change-me}
+    signature-tolerance-seconds: 300
   order-center:
     base-url: ${ORDER_CENTER_BASE_URL:http://localhost:8081}
     connect-timeout-ms: 2000

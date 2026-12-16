@@ -54,6 +54,18 @@ public final class Hashing {
     }
 
     /**
+     * 网关或内部服务传递应用上下文时的签名。
+     */
+    public static String contextSignature(String secret, long timestampSeconds, String appId,
+                                          String tenantId, String traceId) {
+        if (appId == null || tenantId == null || traceId == null) {
+            throw new IllegalArgumentException("应用上下文不能为空");
+        }
+        return hmacSha256Hex(secret,
+                "v1." + timestampSeconds + "." + appId + "." + tenantId + "." + traceId);
+    }
+
+    /**
      * 常量时间比较，避免签名比较侧信道。
      */
     public static boolean constantTimeEquals(String left, String right) {

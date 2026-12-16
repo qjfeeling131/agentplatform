@@ -14,3 +14,5 @@ data:
   {{- range $name, $svc := .Values.services }}
   EAP_{{ include "eap.envName" $name }}_URL: {{ printf "http://%s:%v" $name $svc.port | quote }}
   {{- end }}
+  EAP_ORDER_URL: {{ printf "http://order-service:%v" .Values.trade.services.order.port | quote }}
+  EAP_PAYMENT_URL: {{ printf "http://payment-service:%v" .Values.trade.services.payment.port | quote }}

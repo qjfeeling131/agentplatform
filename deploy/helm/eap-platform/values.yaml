@@ -37,6 +37,26 @@ services:
   dsh-adapter: {port: 5221, module: "runtimes.dsh_adapter.main:app"}
   langgraph-adapter: {port: 5222, module: "runtimes.langgraph_adapter.main:app"}
 
+trade:
+  internalSecret: change-me-trade-internal-secret
+  webhookSecret: change-me-trade-webhook-secret
+  credentialKey: change-me-trade-credential-key
+  services:
+    order:
+      image: eap-order-service
+      tag: latest
+      port: 8081
+      database: order_center
+      dbUser: order_center
+      dbPassword: change-me-order-db-password
+    payment:
+      image: eap-payment-service
+      tag: latest
+      port: 8082
+      database: payment_center
+      dbUser: payment_center
+      dbPassword: change-me-payment-db-password
+
 web:
   admin:
     enabled: true

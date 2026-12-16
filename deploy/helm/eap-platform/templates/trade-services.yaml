@@ -1,0 +1,88 @@
+{{- range $name, $svc := .Values.trade.services }}
+{{- $serviceName := printf "%s-service" $name }}
+{{- $envName := include "eap.envName" $name }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $serviceName }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $serviceName }}
+    {{- include "eap.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ $serviceName }}
+  template:
+    metadata:
+      labels:
+        app: {{ $serviceName }}
+    spec:
+      containers:
+        - name: {{ $serviceName }}
+          image: "{{ $svc.image }}:{{ $svc.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ $svc.port }}
+          env:
+            - name: {{ $envName }}_DB_URL
+              value: {{ printf "jdbc:postgresql://%s:%v/%s" $.Values.postgres.host $.Values.postgres.port $svc.database | quote }}
+            - name: {{ $envName }}_DB_USER
+              value: {{ $svc.dbUser | quote }}
+            - name: {{ $envName }}_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: eap-secret
+                  key: {{ $envName }}_DB_PASSWORD
+            - name: TRADE_INTERNAL_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: eap-secret
+                  key: TRADE_INTERNAL_SECRET
+            - name: TRADE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: eap-secret
+                  key: TRADE_WEBHOOK_SECRET
+            {{- if eq $name "payment" }}
+            - name: ORDER_CENTER_BASE_URL
+              value: {{ printf "http://order-service:%v" $.Values.trade.services.order.port | quote }}
+            - name: TRADE_CREDENTIAL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: eap-secret
+                  key: TRADE_CREDENTIAL_KEY
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: {{ $svc.port }}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: {{ $svc.port }}
+            initialDelaySeconds: 45
+            periodSeconds: 20
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $serviceName }}
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $serviceName }}
+    {{- include "eap.labels" $ | nindent 4 }}
+spec:
+  selector:
+    app: {{ $serviceName }}
+  ports:
+    - name: http
+      port: {{ $svc.port }}
+      targetPort: {{ $svc.port }}
+{{- end }}

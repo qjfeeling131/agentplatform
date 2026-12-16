@@ -1,4 +1,6 @@
 """网关安全与可观测性测试：限流、安全响应头、Prometheus 指标端点。"""
+import hashlib
+import hmac
 import sys
 from pathlib import Path
 
@@ -11,7 +13,8 @@ BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
 from eap_platform.app import create_app  # noqa: E402
-from services.gateway.main import RateLimitMiddleware, SecurityHeadersMiddleware  # noqa: E402
+from services.gateway.main import (RateLimitMiddleware, SecurityHeadersMiddleware,  # noqa: E402
+                                   signed_trade_context_headers)
 
 
 class FakeDb:
@@ -62,6 +65,20 @@ def test_security_headers_present():
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "no-referrer"
     assert "permissions-policy" in response.headers
+
+
+def test_trade_context_headers_use_shared_hmac_protocol(monkeypatch):
+    monkeypatch.setenv("TRADE_INTERNAL_SECRET", "context-test-secret")
+    headers = signed_trade_context_headers("app-1", "tenant-1", "trace-1", timestamp=1700000000)
+    canonical = "v1.1700000000.app-1.tenant-1.trace-1".encode("utf-8")
+    expected = hmac.new(b"context-test-secret", canonical, hashlib.sha256).hexdigest()
+    assert headers == {
+        "x-app-id": "app-1",
+        "x-tenant-id": "tenant-1",
+        "x-trace-id": "trace-1",
+        "x-context-timestamp": "1700000000",
+        "x-context-signature": expected,
+    }
 
 
 def test_service_exposes_prometheus_metrics():

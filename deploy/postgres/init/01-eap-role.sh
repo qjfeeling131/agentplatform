@@ -4,4 +4,8 @@ set -e
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-EOSQL
     CREATE ROLE eap LOGIN CREATEDB PASSWORD '${EAP_PG_PASSWORD}';
+    CREATE ROLE order_center LOGIN PASSWORD '${ORDER_DB_PASSWORD}';
+    CREATE ROLE payment_center LOGIN PASSWORD '${PAYMENT_DB_PASSWORD}';
+    CREATE DATABASE order_center OWNER order_center;
+    CREATE DATABASE payment_center OWNER payment_center;
 EOSQL

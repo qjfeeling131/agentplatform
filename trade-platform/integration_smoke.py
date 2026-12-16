@@ -6,8 +6,8 @@ EAP 平台（Python 基础服务）与公共交易服务（Java 订单中心/支
 
 验证点：
   1. 网关对交易接口的未认证拦截（无 token → 401）
-  2. 网关解析 EAP JWT 注入 X-App-Id / X-Tenant-Id（Java 服务只信任网关注入）
-  3. 支付中心 → 订单中心金额核验（HttpOrderCenterClient）
+  2. 网关解析 EAP JWT 注入带 HMAC 签名的 X-App-Id / X-Tenant-Id 上下文
+  3. 支付中心 → 订单中心金额核验（带上下文 HMAC 签名的 HttpOrderCenterClient）
   4. 支付中心 → 订单中心事件推送（HMAC 签名，OrderCenterEventForwarder）
   5. 订单状态机：CREATED → PAID → 部分退款
 """
@@ -43,7 +43,7 @@ def doc_of(fn):
     return doc.strip().splitlines()[0]
 
 
-def req(method, path, body=None, token=None, idem=None, base=GW, timeout=20):
+def req(method, path, body=None, token=None, idem=None, base=GW, timeout=20, headers=None):
     url = base + path
     data = json.dumps(body).encode("utf-8") if body is not None else None
     r = urllib.request.Request(url, data=data, method=method)
@@ -53,6 +53,8 @@ def req(method, path, body=None, token=None, idem=None, base=GW, timeout=20):
         r.add_header("Authorization", "Bearer " + token)
     if idem:
         r.add_header("Idempotency-Key", idem)
+    for name, value in (headers or {}).items():
+        r.add_header(name, value)
     try:
         with urllib.request.urlopen(r, timeout=timeout) as resp:
             return resp.status, resp.read().decode("utf-8")
@@ -85,7 +87,7 @@ def s02_login():
 
 
 def s03_direct_order_without_context_rejected():
-    """直连订单中心、不带 X-App-Id/X-Tenant-Id 应被拒绝（只信任网关注入）。"""
+    """直连订单中心时，即使伪造应用/租户头，缺少上下文签名也应被拒绝（401）。"""
     body = {
         "bizType": "SMOKE", "bizOrderNo": "DIRECT-REJECT-" + uniq,
         "currency": "CNY",
@@ -93,8 +95,9 @@ def s03_direct_order_without_context_rejected():
         "items": [{"bizItemId": "x", "name": "x", "quantity": 1, "unitAmount": 100, "totalAmount": 100}],
         "expireAt": (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30)).isoformat().replace("+00:00", "Z"),
     }
-    st, _ = req("POST", "/api/v1/orders", body, idem="DIRECT-REJECT-" + uniq, base=ORDER_DIRECT)
-    return st in (400, 401), f"status={st} (expected 400/401, context missing)"
+    st, b = req("POST", "/api/v1/orders", body, idem="DIRECT-REJECT-" + uniq, base=ORDER_DIRECT,
+                headers={"X-App-Id": APP_ID, "X-Tenant-Id": "forged-tenant", "X-Trace-Id": "forged-trace"})
+    return st == 401, f"status={st} (expected 401, unsigned context) body={b[:160]}"
 
 
 def s04_create_order_via_gateway():

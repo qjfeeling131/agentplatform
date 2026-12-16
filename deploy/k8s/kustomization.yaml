@@ -6,6 +6,7 @@ resources:
   - 04-postgres.yaml
   - 05-networkpolicy.yaml
   - 10-services.yaml
+  - 15-trade-services.yaml
   - 20-gateway.yaml
   - 30-web.yaml
   - 40-ingress.yaml

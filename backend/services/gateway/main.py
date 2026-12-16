@@ -1,6 +1,7 @@
 """API Gateway：统一入口（http://localhost:3000），按 /api/v1/{service} 路由并透传 SSE。"""
 import collections
 import hashlib
+import hmac
 import os
 import sys
 import threading
@@ -63,6 +64,24 @@ def _error(request: Request, status: int, code: str, message: str, headers=None)
         {"code": code, "message": message, "data": None, "trace_id": _trace(request)},
         status_code=status, headers=headers,
     )
+
+
+def signed_trade_context_headers(app_id: str, tenant_id: str, trace_id: str,
+                                 timestamp: int = None) -> dict:
+    """为交易服务生成防伪造且带重放时间窗的应用上下文请求头。"""
+    timestamp = int(time.time()) if timestamp is None else int(timestamp)
+    canonical = f"v1.{timestamp}.{app_id}.{tenant_id}.{trace_id}"
+    signature = hmac.new(
+        config.env("TRADE_INTERNAL_SECRET", "dev-internal-secret-change-me").encode("utf-8"),
+        canonical.encode("utf-8"), hashlib.sha256,
+    ).hexdigest()
+    return {
+        "x-app-id": app_id,
+        "x-tenant-id": tenant_id,
+        "x-trace-id": trace_id,
+        "x-context-timestamp": str(timestamp),
+        "x-context-signature": signature,
+    }
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -181,13 +200,12 @@ async def proxy(full_path: str, request: Request):
         url += "?" + request.url.query
 
     blocked = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding",
-               "x-internal-token", "x-tenant-id"}
+               "x-internal-token", "x-app-id", "x-tenant-id", "x-context-timestamp",
+               "x-context-signature"}
     headers = {k: v for k, v in request.headers.items() if k.lower() not in blocked}
     headers["x-trace-id"] = _trace(request)
 
-    # 公共交易服务（订单中心/支付中心）信任网关注入的应用上下文：
-    # 从 EAP 访问令牌解析 app_id / tenant_id，注入 X-App-Id / X-Tenant-Id，
-    # 下游 Java 服务不再接收客户端伪造的租户头（已在 blocked 中剔除）。
+    # 交易服务只接受携带共享密钥 HMAC 签名的应用上下文，并校验重放时间窗。
     if service in ("order", "payment"):
         auth_header = request.headers.get("authorization", "")
         if not auth_header.lower().startswith("bearer "):
@@ -200,8 +218,7 @@ async def proxy(full_path: str, request: Request):
         tenant_id = payload.get("tenant_id") or ""
         if not app_id or not tenant_id:
             return _error(request, 401, "AUTH_003", "身份凭证缺少应用或租户上下文")
-        headers["x-app-id"] = app_id
-        headers["x-tenant-id"] = tenant_id
+        headers.update(signed_trade_context_headers(app_id, tenant_id, _trace(request)))
 
     body = await request.body()
 

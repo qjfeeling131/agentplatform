@@ -23,6 +23,8 @@ data:
   EAP_RELEASE_MANAGER_URL: http://release-manager:5215
   EAP_DSH_ADAPTER_URL: http://dsh-adapter:5221
   EAP_LANGGRAPH_ADAPTER_URL: http://langgraph-adapter:5222
+  EAP_ORDER_URL: http://order-service:8081
+  EAP_PAYMENT_URL: http://payment-service:8082
   EAP_GATEWAY_RATE_LIMIT: "600"
 ---
 apiVersion: v1
@@ -39,6 +41,11 @@ stringData:
   EAP_INTERNAL_TOKEN: change-me-eap-internal-token
   EAP_PG_PASSWORD: change-me-eap-pg-password
   EAP_PG_SUPER_PASSWORD: change-me-eap-pg-super-password
+  ORDER_DB_PASSWORD: change-me-order-db-password
+  PAYMENT_DB_PASSWORD: change-me-payment-db-password
+  TRADE_INTERNAL_SECRET: change-me-trade-internal-secret
+  TRADE_WEBHOOK_SECRET: change-me-trade-webhook-secret
+  TRADE_CREDENTIAL_KEY: change-me-trade-credential-key
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -53,5 +60,9 @@ data:
     set -e
     psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-EOSQL
         CREATE ROLE eap LOGIN CREATEDB PASSWORD '${EAP_PG_PASSWORD}';
+        CREATE ROLE order_center LOGIN PASSWORD '${ORDER_DB_PASSWORD}';
+        CREATE ROLE payment_center LOGIN PASSWORD '${PAYMENT_DB_PASSWORD}';
+        CREATE DATABASE order_center OWNER order_center;
+        CREATE DATABASE payment_center OWNER payment_center;
     EOSQL
 
