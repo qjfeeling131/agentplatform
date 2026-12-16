@@ -48,6 +48,10 @@ trade:
   payment:
     # 商户渠道密钥加密通行短语，生产环境必须由 KMS/环境变量提供
     credential-key: ${TRADE_CREDENTIAL_KEY:dev-credential-key-change-me}
+    # 支付异常主动补偿：UNKNOWN/PAYING 超过 stale-after-seconds 后主动查询渠道
+    recovery-interval-ms: 30000
+    stale-after-seconds: 60
+    recovery-batch-size: 50
     bootstrap:
       enabled: true
       merchant-id: MERCHANT_DEFAULT

@@ -41,6 +41,20 @@ public class JdbcOutboxStore implements OutboxStore {
              WHERE event_id = ?
             """;
 
+    private static final String SELECT_DEAD = """
+            SELECT event_id, aggregate_type, aggregate_id, event_type, payload, occurred_at
+              FROM order_outbox_event
+             WHERE status = 'DEAD'
+             ORDER BY id
+             LIMIT ?
+            """;
+
+    private static final String REQUEUE_DEAD = """
+            UPDATE order_outbox_event
+               SET status = 'PENDING', attempts = 0, next_attempt_at = ?, last_error = NULL
+             WHERE event_id = ? AND status = 'DEAD'
+            """;
+
     private static final int MAX_ATTEMPTS = 10;
 
     private final JdbcTemplate jdbcTemplate;
@@ -84,6 +98,24 @@ public class JdbcOutboxStore implements OutboxStore {
     public void markFailed(String eventId, Instant nextAttemptAt, String error) {
         jdbcTemplate.update(MARK_FAILED,
                 truncate(error), JdbcTimes.toTimestamp(nextAttemptAt), MAX_ATTEMPTS, eventId);
+    }
+
+    @Override
+    public List<OutboxMessage> fetchDeadLetters(int limit) {
+        return jdbcTemplate.query(SELECT_DEAD,
+                (rs, rowNum) -> new OutboxMessage(
+                        rs.getString("event_id"),
+                        rs.getString("aggregate_type"),
+                        rs.getString("aggregate_id"),
+                        rs.getString("event_type"),
+                        rs.getString("payload"),
+                        JdbcTimes.toInstant(rs, "occurred_at")),
+                limit);
+    }
+
+    @Override
+    public boolean requeueDeadLetter(String eventId, Instant now) {
+        return jdbcTemplate.update(REQUEUE_DEAD, JdbcTimes.toTimestamp(now), eventId) == 1;
     }
 
     private String truncate(String error) {

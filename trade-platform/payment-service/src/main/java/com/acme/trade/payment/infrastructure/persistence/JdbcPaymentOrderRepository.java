@@ -138,6 +138,31 @@ public class JdbcPaymentOrderRepository implements PaymentOrderRepository {
                 .stream().map(this::toAggregate).toList();
     }
 
+    @Override
+    public List<PaymentOrder> listStuckBefore(Instant updatedBefore, int limit) {
+        return jdbcTemplate.query(SELECT + """
+                         WHERE status IN ('PAYING', 'UNKNOWN') AND updated_at < ?
+                         ORDER BY id
+                         LIMIT ?
+                        """,
+                        this::mapRow, JdbcTimes.toTimestamp(updatedBefore), limit)
+                .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public List<PaymentOrder> listUnresolvedBetween(String appId, String tenantId, Instant from,
+                                                    Instant to, String channelCode) {
+        return jdbcTemplate.query(SELECT + """
+                         WHERE app_id = ? AND tenant_id = ? AND channel_code = ?
+                           AND status NOT IN ('SUCCEEDED', 'CLOSED')
+                           AND created_at >= ? AND created_at < ?
+                         ORDER BY id
+                        """,
+                        this::mapRow, appId, tenantId, channelCode,
+                        JdbcTimes.toTimestamp(from), JdbcTimes.toTimestamp(to))
+                .stream().map(this::toAggregate).toList();
+    }
+
     private Row mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new Row(
                 rs.getString("payment_no"),

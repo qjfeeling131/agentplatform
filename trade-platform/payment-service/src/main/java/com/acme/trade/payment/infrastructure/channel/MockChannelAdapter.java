@@ -44,4 +44,15 @@ public class MockChannelAdapter extends AbstractHmacChannelAdapter {
         String channelRefundNo = "MOCKREF" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
         return ChannelRefundResult.success(channelRefundNo);
     }
+
+    @Override
+    public ChannelPayResult queryPayment(ChannelPayRequest request, Map<String, String> credentials) {
+        // Mock 渠道支付同步成功，主动查询同样返回成功，用于验证 UNKNOWN/超时支付的补偿闭环。
+        Map<String, Object> credential = new LinkedHashMap<>();
+        credential.put("provider", CHANNEL_CODE);
+        credential.put("paymentNo", request.paymentNo());
+        credential.put("amount", request.amount());
+        credential.put("currency", request.currency());
+        return ChannelPayResult.success("MOCK" + request.paymentNo(), toJson(credential));
+    }
 }
