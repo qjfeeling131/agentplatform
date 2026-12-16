@@ -229,6 +229,7 @@ services:
       context: ../trade-platform
       dockerfile: order-service/Dockerfile.runtime
     container_name: order-service
+    restart: unless-stopped
     environment:
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_center
       ORDER_DB_USER: order_center
@@ -248,6 +249,7 @@ services:
       context: ../trade-platform
       dockerfile: payment-service/Dockerfile.runtime
     container_name: payment-service
+    restart: unless-stopped
     environment:
       PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_center
       PAYMENT_DB_USER: payment_center
