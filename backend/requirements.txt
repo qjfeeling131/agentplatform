@@ -3,5 +3,6 @@ uvicorn==0.55.0
 psycopg[binary]==3.2.10
 psycopg_pool==3.2.6
 httpx==0.29.0
+redis==5.2.1
 prometheus-client==0.21.1
 pytest==9.2.0

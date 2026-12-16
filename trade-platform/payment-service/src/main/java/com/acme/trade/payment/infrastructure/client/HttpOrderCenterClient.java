@@ -5,6 +5,7 @@ import com.acme.trade.payment.domain.port.OrderSnapshot;
 import com.acme.trade.shared.error.BusinessException;
 import com.acme.trade.shared.error.SystemException;
 import com.acme.trade.shared.error.TradeErrorCode;
+import com.acme.trade.shared.util.Hashing;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,25 +28,34 @@ public class HttpOrderCenterClient implements OrderCenterPort {
     private static final Logger log = LoggerFactory.getLogger(HttpOrderCenterClient.class);
 
     private final RestClient restClient;
+    private final String sharedSecret;
 
     public HttpOrderCenterClient(
             @Value("${trade.order-center.base-url}") String baseUrl,
+            @Value("${trade.gateway.shared-secret}") String sharedSecret,
             @Value("${trade.order-center.connect-timeout-ms:2000}") int connectTimeoutMs,
             @Value("${trade.order-center.read-timeout-ms:5000}") int readTimeoutMs) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(connectTimeoutMs);
         requestFactory.setReadTimeout(readTimeoutMs);
         this.restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
+        this.sharedSecret = sharedSecret;
     }
 
     @Override
     public OrderSnapshot fetchOrder(String appId, String tenantId, String orderNo) {
+        String path = "/api/v1/orders/" + orderNo;
+        long timestamp = Instant.now().getEpochSecond();
+        String signature = Hashing.hmacSha256Hex(sharedSecret,
+                timestamp + ".GET." + path + "." + appId + "." + tenantId);
         try {
             OrderResponse response = restClient.get()
-                    .uri("/api/v1/orders/{orderNo}", orderNo)
+                    .uri(path)
                     .accept(MediaType.APPLICATION_JSON)
                     .header("X-App-Id", appId)
                     .header("X-Tenant-Id", tenantId)
+                    .header("X-Eap-Timestamp", String.valueOf(timestamp))
+                    .header("X-Eap-Signature", signature)
                     .retrieve()
                     .body(OrderResponse.class);
             if (response == null || response.amount() == null) {

@@ -29,8 +29,15 @@ x-backend: &backend
     EAP_PAYMENT_URL: ${EAP_PAYMENT_URL:-http://payment-service:8082}
     JWT_SECRET: ${JWT_SECRET:-eap-local-jwt-secret}
     EAP_INTERNAL_TOKEN: ${EAP_INTERNAL_TOKEN:-eap-local-internal-token}
+    TRADE_GATEWAY_SECRET: ${TRADE_GATEWAY_SECRET:-dev-internal-secret-change-me}
+    EAP_REDIS_URL: ${EAP_REDIS_URL:-redis://redis:6379/0}
     EAP_DEMO_PASSWORD: ${EAP_DEMO_PASSWORD:-eap123456}
     EAP_GATEWAY_RATE_LIMIT: ${EAP_GATEWAY_RATE_LIMIT:-600}
+    EAP_EXECUTION_MONITOR_WORKERS: ${EAP_EXECUTION_MONITOR_WORKERS:-8}
+    EAP_EXECUTION_MAX_SECONDS: ${EAP_EXECUTION_MAX_SECONDS:-3600}
+    EAP_SEED_DEMO_DATA: ${EAP_SEED_DEMO_DATA:-0}
+    DSH_BASE_URL: ${DSH_BASE_URL:-}
+    LANGGRAPH_BASE_URL: ${LANGGRAPH_BASE_URL:-}
   depends_on:
     postgres:
       condition: service_healthy
@@ -46,6 +53,8 @@ services:
       POSTGRES_PASSWORD: ${EAP_PG_SUPER_PASSWORD:-postgres123}
       POSTGRES_DB: postgres
       EAP_PG_PASSWORD: ${EAP_PG_PASSWORD:-eap123456}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_center}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_center}
     ports:
       - "5433:5432"
     volumes:
@@ -59,6 +68,18 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      - eap
 
   iam:
     <<: *backend
@@ -203,6 +224,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       iam:
         condition: service_healthy
       user:
@@ -217,6 +240,10 @@ services:
         condition: service_healthy
       release-manager:
         condition: service_healthy
+      order-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health')"]
       interval: 10s
@@ -229,14 +256,16 @@ services:
       context: ../trade-platform
       dockerfile: order-service/Dockerfile.runtime
     container_name: order-service
+    restart: unless-stopped
     environment:
       ORDER_DB_URL: jdbc:postgresql://postgres:5432/order_center
       ORDER_DB_USER: order_center
-      ORDER_DB_PASSWORD: order_center
-      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
-      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-order_center}
+      TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
+      TRADE_GATEWAY_SECRET: ${TRADE_GATEWAY_SECRET:-dev-internal-secret-change-me}
+      TRADE_WEBHOOK_SECRET: ${TRADE_WEBHOOK_SECRET:-dev-webhook-secret-change-me}
     ports:
-      - "18081:8081"
+      - "127.0.0.1:18081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -248,16 +277,18 @@ services:
       context: ../trade-platform
       dockerfile: payment-service/Dockerfile.runtime
     container_name: payment-service
+    restart: unless-stopped
     environment:
       PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payment_center
       PAYMENT_DB_USER: payment_center
-      PAYMENT_DB_PASSWORD: payment_center
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment_center}
       ORDER_CENTER_BASE_URL: http://order-service:8081
-      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
-      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
-      TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
+      TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
+      TRADE_GATEWAY_SECRET: ${TRADE_GATEWAY_SECRET:-dev-internal-secret-change-me}
+      TRADE_WEBHOOK_SECRET: ${TRADE_WEBHOOK_SECRET:-dev-webhook-secret-change-me}
+      TRADE_CREDENTIAL_KEY: ${TRADE_CREDENTIAL_KEY:-dev-credential-key-change-me}
     ports:
-      - "18082:8082"
+      - "127.0.0.1:18082:8082"
     depends_on:
       postgres:
         condition: service_healthy

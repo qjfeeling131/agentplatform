@@ -11,6 +11,18 @@ data:
   EAP_PG_USER: {{ .Values.postgres.user | quote }}
   EAP_PG_MAINTENANCE_DB: {{ .Values.postgres.maintenanceDb | quote }}
   EAP_GATEWAY_RATE_LIMIT: {{ .Values.gateway.rateLimit | quote }}
+  EAP_ORDER_URL: {{ printf "http://order-service:%v" .Values.trade.order.port | quote }}
+  EAP_PAYMENT_URL: {{ printf "http://payment-service:%v" .Values.trade.payment.port | quote }}
+  EAP_EXECUTION_MONITOR_WORKERS: "8"
+  EAP_EXECUTION_MAX_SECONDS: "3600"
+  EAP_SEED_DEMO_DATA: "0"
+  DSH_BASE_URL: {{ .Values.engine.dshBaseUrl | quote }}
+  LANGGRAPH_BASE_URL: {{ .Values.engine.langgraphBaseUrl | quote }}
+  {{- if .Values.redis.enabled }}
+  EAP_REDIS_URL: {{ printf "redis://redis:%v/0" .Values.redis.port | quote }}
+  {{- else }}
+  EAP_REDIS_URL: ""
+  {{- end }}
   {{- range $name, $svc := .Values.services }}
   EAP_{{ include "eap.envName" $name }}_URL: {{ printf "http://%s:%v" $name $svc.port | quote }}
   {{- end }}

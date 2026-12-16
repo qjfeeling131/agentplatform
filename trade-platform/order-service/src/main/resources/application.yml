@@ -32,6 +32,10 @@ trade:
     # 支付中心 -> 订单中心事件签名密钥，生产环境必须通过环境变量注入
     shared-secret: ${TRADE_INTERNAL_SECRET:dev-internal-secret-change-me}
     signature-tolerance-seconds: 300
+  gateway:
+    # 网关/受信内部服务 -> 订单中心的请求签名密钥
+    shared-secret: ${TRADE_GATEWAY_SECRET:${TRADE_INTERNAL_SECRET:dev-internal-secret-change-me}}
+    signature-tolerance-seconds: 300
   webhook:
     # 业务系统回调签名密钥，生产环境必须通过环境变量注入
     secret: ${TRADE_WEBHOOK_SECRET:dev-webhook-secret-change-me}

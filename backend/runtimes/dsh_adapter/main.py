@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from runtimes.runtime_api import build_adapter_app
-from runtimes.runtime_common import RuntimeAdapter
+from runtimes.runtime_common import RemoteRuntimeAdapter, RuntimeAdapter
 
 
 class DshSimulator(RuntimeAdapter):
@@ -55,4 +55,12 @@ class DshSimulator(RuntimeAdapter):
         return [thinking, tool_call, usage, answer]
 
 
-app = build_adapter_app("dsh-adapter", DshSimulator())
+def build():
+    base_url = os.getenv("DSH_BASE_URL", "").rstrip("/")
+    if base_url:
+        return RemoteRuntimeAdapter("DSH", base_url,
+                                    os.getenv("DSH_ENGINE_VERSION", "1.0"))
+    return DshSimulator()
+
+
+app = build_adapter_app("dsh-adapter", build())

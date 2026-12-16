@@ -1,10 +1,12 @@
 """API Gateway：统一入口（http://localhost:3000），按 /api/v1/{service} 路由并透传 SSE。"""
 import collections
 import hashlib
+import hmac
 import os
 import sys
 import threading
 import time
+import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -65,15 +67,105 @@ def _error(request: Request, status: int, code: str, message: str, headers=None)
     )
 
 
+def _trade_signature(secret: str, timestamp: str, method: str, path: str,
+                     app_id: str, tenant_id: str) -> str:
+    """与 Java 交易服务约定的内部请求签名：timestamp.method.path.app.tenant。"""
+    payload = ".".join([timestamp, method.upper(), path, app_id, tenant_id])
+    return hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+
+
+class MemoryRateLimiter:
+    """单进程滑动窗口限流；多副本部署时应配置 Redis 共享限流。"""
+
+    def __init__(self, window: float):
+        self._hits = collections.defaultdict(collections.deque)
+        self._lock = threading.Lock()
+
+    async def allow(self, key: str, limit: int, window: float) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            queue = self._hits[key]
+            while queue and now - queue[0] > window:
+                queue.popleft()
+            allowed = len(queue) < limit
+            if allowed:
+                queue.append(now)
+            if len(self._hits) > 20000:
+                for stale in [k for k, v in self._hits.items() if not v][:5000]:
+                    self._hits.pop(stale, None)
+        return allowed
+
+
+_RATE_LIMIT_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+local member = ARGV[4]
+redis.call('ZREMRANGEBYSCORE', key, 0, now - window)
+redis.call('ZADD', key, now, member)
+local count = redis.call('ZCARD', key)
+redis.call('PEXPIRE', key, window + 1000)
+if count > limit then
+  redis.call('ZREM', key, member)
+  return 0
+end
+return 1
+"""
+
+
+class RedisRateLimiter:
+    """基于 Redis Sorted Set 的滑动窗口，支持多副本共享限流。"""
+
+    def __init__(self, url: str):
+        from redis.asyncio import Redis
+        self._redis = Redis.from_url(url, decode_responses=True)
+        self._script = self._redis.register_script(_RATE_LIMIT_LUA)
+
+    async def allow(self, key: str, limit: int, window: float) -> bool:
+        now_ms = int(time.time() * 1000)
+        member = f"{now_ms}-{uuid.uuid4().hex}"
+        result = await self._script(
+            keys=[f"eap:rate:{key}"],
+            args=[now_ms, int(window * 1000), limit, member],
+        )
+        return bool(result)
+
+
+class HybridRateLimiter:
+    """优先 Redis，异常时自动退回进程内限流，避免限流组件故障拖垮网关。"""
+
+    def __init__(self, redis_url: str, window: float):
+        self._memory = MemoryRateLimiter(window)
+        self._redis = None
+        self._redis_disabled = False
+        if redis_url:
+            try:
+                self._redis = RedisRateLimiter(redis_url)
+                print(f"[gateway] rate limiter: redis ({redis_url})", flush=True)
+            except Exception as exc:
+                print(f"[gateway] redis limiter init failed, fallback to memory: {exc!r}", flush=True)
+        else:
+            print("[gateway] rate limiter: memory (single replica)", flush=True)
+
+    async def allow(self, key: str, limit: int, window: float) -> bool:
+        if self._redis is not None and not self._redis_disabled:
+            try:
+                return await self._redis.allow(key, limit, window)
+            except Exception as exc:
+                self._redis_disabled = True
+                print(f"[gateway] redis limiter failed, fallback to memory: {exc!r}", flush=True)
+        return await self._memory.allow(key, limit, window)
+
+
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """滑动窗口限流：默认每客户端每分钟 600 次，0 表示关闭。"""
 
-    def __init__(self, app, limit: int, window: float = 60.0):
+    def __init__(self, app, limit: int, window: float = 60.0, redis_url: str = ""):
         super().__init__(app)
         self.limit = limit
         self.window = window
-        self._hits = collections.defaultdict(collections.deque)
-        self._lock = threading.Lock()
+        self.limiter = HybridRateLimiter(redis_url, window)
 
     @staticmethod
     def _key(request: Request) -> str:
@@ -86,19 +178,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         if self.limit <= 0 or request.url.path in PUBLIC_PATHS:
             return await call_next(request)
-        now = time.monotonic()
         key = self._key(request)
-        with self._lock:
-            queue = self._hits[key]
-            while queue and now - queue[0] > self.window:
-                queue.popleft()
-            allowed = len(queue) < self.limit
-            if allowed:
-                queue.append(now)
-            if len(self._hits) > 20000:
-                for stale in [k for k, v in self._hits.items() if not v][:5000]:
-                    self._hits.pop(stale, None)
-        if not allowed:
+        if not await self.limiter.allow(key, self.limit, self.window):
             return _error(request, 429, "RATE_LIMIT_001", "请求过于频繁，请稍后重试",
                           {"Retry-After": str(int(self.window))})
         return await call_next(request)
@@ -128,7 +209,8 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["x-trace-id"],
 )
-app.add_middleware(RateLimitMiddleware, limit=int(config.env("EAP_GATEWAY_RATE_LIMIT", "600")))
+app.add_middleware(RateLimitMiddleware, limit=int(config.env("EAP_GATEWAY_RATE_LIMIT", "600")),
+                   redis_url=config.redis_url())
 app.add_middleware(SecurityHeadersMiddleware)
 
 
@@ -181,7 +263,7 @@ async def proxy(full_path: str, request: Request):
         url += "?" + request.url.query
 
     blocked = {"host", "content-length", "connection", "transfer-encoding", "accept-encoding",
-               "x-internal-token", "x-tenant-id"}
+               "x-internal-token", "x-tenant-id", "x-eap-timestamp", "x-eap-signature"}
     headers = {k: v for k, v in request.headers.items() if k.lower() not in blocked}
     headers["x-trace-id"] = _trace(request)
 
@@ -202,6 +284,11 @@ async def proxy(full_path: str, request: Request):
             return _error(request, 401, "AUTH_003", "身份凭证缺少应用或租户上下文")
         headers["x-app-id"] = app_id
         headers["x-tenant-id"] = tenant_id
+        timestamp = str(int(time.time()))
+        headers["x-eap-timestamp"] = timestamp
+        headers["x-eap-signature"] = _trade_signature(
+            config.trade_gateway_secret(), timestamp, request.method, path, app_id, tenant_id,
+        )
 
     body = await request.body()
 

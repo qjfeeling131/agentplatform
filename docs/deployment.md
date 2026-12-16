@@ -29,7 +29,12 @@ docker compose -f deploy/docker-compose.yml ps
 | API Gateway | http://localhost:3000 |
 | 管理控制台 | http://localhost:8080 |
 | 运营控制台 | http://localhost:8081 |
+| 订单中心（仅本机调试） | http://127.0.0.1:18081 |
+| 支付中心（仅本机调试） | http://127.0.0.1:18082 |
 | PostgreSQL | localhost:5433（用户 `eap` / `eap123456`） |
+| Redis | 集群内部 `redis:6379`（不暴露宿主机） |
+
+PostgreSQL 初始化脚本会创建 `eap`、`order_center`、`payment_center` 三个账号及对应数据库。交易服务仅绑定 `127.0.0.1`，生产环境应只允许网关和内部服务访问。
 
 可选可观测性：
 
@@ -54,19 +59,23 @@ Helm（`deploy/helm/eap-platform`）：
 helm upgrade --install eap deploy/helm/eap-platform -n eap --create-namespace \
   --set secrets.jwtSecret="$JWT_SECRET" \
   --set secrets.internalToken="$EAP_INTERNAL_TOKEN" \
-  --set postgres.password="$EAP_PG_PASSWORD"
+  --set postgres.password="$EAP_PG_PASSWORD" \
+  --set trade.gatewaySecret="$TRADE_GATEWAY_SECRET" \
+  --set trade.internalSecret="$TRADE_INTERNAL_SECRET" \
+  --set trade.webhookSecret="$TRADE_WEBHOOK_SECRET" \
+  --set trade.credentialKey="$TRADE_CREDENTIAL_KEY"
 ```
 
 要点：
 
-- 镜像：`eap-backend:latest`、`eap-admin-console:latest`、`eap-agentops-console:latest`。
+- 镜像：`eap-backend:latest`、`eap-admin-console:latest`、`eap-agentops-console:latest`、`eap-order-service:latest`、`eap-payment-service:latest`、`redis:7-alpine`。
 - 本地集群需先导入镜像：`minikube image load <镜像>` 或推送到私有仓库后修改 image 字段。
 - **镜像 tag 为 `latest` 时必须显式声明 `imagePullPolicy: IfNotPresent`**，否则 kubelet 会忽略本地镜像并回源拉取（清单已统一声明）。
 - 密钥：`deploy/k8s/01-config.yaml` 中的 Secret 仅作占位，生产由 KMS/Vault/SealedSecret 注入。
 - 网络策略：默认拒绝入向，详见 `deploy/k8s/05-networkpolicy.yaml`；策略需 Calico/Cilium 等支持 NetworkPolicy 的 CNI 才会生效。
 - 可观测性：Kustomize 已包含 Prometheus（Deployment/Service/ConfigMap 与告警规则），访问：`kubectl -n eap port-forward svc/prometheus 9090:9090`。
 - Ingress：依赖 nginx ingress controller；未安装时对象可创建但不会路由。
-- 数据库：K8s 内置单实例 postgres 仅用于开发；生产使用托管 PostgreSQL 16，并通过 `EAP_PG_*` 指向。
+- 数据库：K8s 内置单实例 postgres 仅用于开发，初始化脚本会创建 `eap`、`order_center`、`payment_center`；生产使用托管 PostgreSQL 16，并通过 `EAP_PG_*` / `ORDER_DB_*` / `PAYMENT_DB_*` 指向。
 
 ### 3.1 本地演练记录（minikube v1.29 / Kubernetes v1.26.1）
 
@@ -183,7 +192,17 @@ kubectl --context eap-netpol apply -f deploy/k8s/00-namespace.yaml -f deploy/k8s
 | `EAP_<SERVICE>_URL` | 服务地址覆盖（`-` 转 `_` 大写） | 按端口表推导 |
 | `JWT_SECRET` | JWT 签名密钥 | 开发默认值（必须替换） |
 | `EAP_INTERNAL_TOKEN` | 服务间内部凭证 | 开发默认值（必须替换） |
+| `TRADE_GATEWAY_SECRET` | 网关/内部服务访问交易服务的 HMAC 密钥 | 开发默认值（必须替换） |
+| `TRADE_INTERNAL_SECRET` | 支付中心 → 订单中心事件签名密钥 | 开发默认值（必须替换） |
+| `TRADE_WEBHOOK_SECRET` | 订单/支付业务回调签名密钥 | 开发默认值（必须替换） |
 | `EAP_GATEWAY_RATE_LIMIT` | 网关每分钟限流，0 关闭 | 600 |
+| `EAP_REDIS_URL` | 网关共享限流地址；为空则退回单进程内存限流 | 空 |
+| `EAP_EXECUTION_MONITOR_WORKERS` | AEP 执行监控线程池大小 | 8 |
+| `EAP_EXECUTION_MAX_SECONDS` | 单次执行监控超时（超时标记 FAILED） | 3600 |
+| `EAP_SEED_DEMO_DATA` | 是否初始化 AgentOps 演示数据 | 0 |
+| `DSH_BASE_URL` / `LANGGRAPH_BASE_URL` | 真实引擎地址；为空时使用内置模拟器 | 空 |
+| `ORDER_DB_URL/USER/PASSWORD` | 订单中心数据库连接 | 本地 Compose 默认值 |
+| `PAYMENT_DB_URL/USER/PASSWORD` | 支付中心数据库连接 | 本地 Compose 默认值 |
 | `EAP_RUNTIME_SPEED` | 引擎模拟执行速度倍率 | 1.0 |
 | `EAP_FILE_DIR` | 文件服务本地存储目录 | `./data/files` |
 

@@ -51,6 +51,8 @@ def _ensure_event_partitions(s):
 def seed():
     with db.session(system=True) as s:
         _ensure_event_partitions(s)
+        if os.getenv("EAP_SEED_DEMO_DATA", "0").lower() not in ("1", "true", "yes", "on"):
+            return
         if s.scalar("SELECT COUNT(1) FROM agent_execution") > 0:
             return
         rng = random.Random(42)
