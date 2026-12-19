@@ -4,13 +4,17 @@ import com.acme.trade.order.application.command.CancelOrderCommand;
 import com.acme.trade.order.application.command.CloseOrderCommand;
 import com.acme.trade.order.application.command.CreateOrderCommand;
 import com.acme.trade.order.application.view.OrderStatusView;
+import com.acme.trade.order.application.view.OrderSummaryView;
 import com.acme.trade.order.application.view.OrderView;
+import com.acme.trade.order.application.view.PageView;
 import com.acme.trade.order.application.view.RefundView;
 import com.acme.trade.order.domain.model.CreateOrderSpec;
 import com.acme.trade.order.domain.model.OrderItem;
+import com.acme.trade.order.domain.model.OrderStatus;
 import com.acme.trade.order.domain.model.TradeOrder;
 import com.acme.trade.order.domain.port.OrderRefundViewRepository;
 import com.acme.trade.order.domain.port.OrderRepository;
+import com.acme.trade.order.domain.port.OrderRepository.OrderSearchFilter;
 import com.acme.trade.shared.context.AppContext;
 import com.acme.trade.shared.error.BusinessException;
 import com.acme.trade.shared.error.DuplicateResourceException;
@@ -142,6 +146,44 @@ public class OrderApplicationService {
                 .stream()
                 .map(RefundView::from)
                 .toList();
+    }
+
+    /**
+     * 后台订单分页查询。appId/tenantId 强制取上下文；page 从 0 开始，size 收敛到 [1,100]。
+     */
+    @Transactional(readOnly = true)
+    public PageView<OrderSummaryView> searchOrders(AppContext context, int page, int size,
+                                                   String orderNo, String bizOrderNo, String status,
+                                                   String externalUserId, Instant from, Instant to) {
+        int normalizedPage = Math.max(page, 0);
+        int normalizedSize = Math.min(Math.max(size, 1), 100);
+        OrderStatus orderStatus = parseStatus(status);
+        OrderSearchFilter filter = new OrderSearchFilter(
+                context.appId(), context.tenantId(),
+                blankToNull(orderNo), blankToNull(bizOrderNo), orderStatus,
+                blankToNull(externalUserId), from, to);
+        long total = orderRepository.countSearch(filter);
+        List<OrderSummaryView> items = orderRepository
+                .search(filter, normalizedSize, (long) normalizedPage * normalizedSize)
+                .stream()
+                .map(OrderSummaryView::from)
+                .toList();
+        return new PageView<>(items, normalizedPage, normalizedSize, total);
+    }
+
+    private OrderStatus parseStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        try {
+            return OrderStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "非法订单状态: " + status);
+        }
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Transactional(readOnly = true)

@@ -1,12 +1,14 @@
 package com.acme.trade.payment.application;
 
 import com.acme.trade.payment.application.command.CreateRefundCommand;
+import com.acme.trade.payment.application.view.PageView;
 import com.acme.trade.payment.application.view.RefundView;
 import com.acme.trade.payment.domain.model.CreateRefundSpec;
 import com.acme.trade.payment.domain.model.PaymentAttempt;
 import com.acme.trade.payment.domain.model.PaymentOrder;
 import com.acme.trade.payment.domain.model.PaymentStatus;
 import com.acme.trade.payment.domain.model.RefundOrder;
+import com.acme.trade.payment.domain.model.RefundStatus;
 import com.acme.trade.payment.domain.port.ChannelRefundRequest;
 import com.acme.trade.payment.domain.port.ChannelRefundResult;
 import com.acme.trade.payment.domain.port.MerchantRoute;
@@ -15,6 +17,7 @@ import com.acme.trade.payment.domain.port.PaymentAttemptRepository;
 import com.acme.trade.payment.domain.port.PaymentChannelPort;
 import com.acme.trade.payment.domain.port.PaymentOrderRepository;
 import com.acme.trade.payment.domain.port.RefundOrderRepository;
+import com.acme.trade.payment.domain.port.RefundOrderRepository.RefundSearchFilter;
 import com.acme.trade.shared.context.AppContext;
 import com.acme.trade.shared.error.BusinessException;
 import com.acme.trade.shared.error.TradeErrorCode;
@@ -175,6 +178,43 @@ public class RefundApplicationService {
     @Transactional(readOnly = true)
     public RefundView getRefund(AppContext context, String refundNo) {
         return RefundView.from(requireRefund(context, refundNo));
+    }
+
+    /**
+     * 后台退款单分页查询。appId/tenantId 强制取上下文；page 从 0 开始，size 收敛到 [1,100]。
+     */
+    @Transactional(readOnly = true)
+    public PageView<RefundView> searchRefunds(AppContext context, int page, int size,
+                                              String refundNo, String paymentNo, String orderNo,
+                                              String status, Instant from, Instant to) {
+        int normalizedPage = Math.max(page, 0);
+        int normalizedSize = Math.min(Math.max(size, 1), 100);
+        RefundSearchFilter filter = new RefundSearchFilter(
+                context.appId(), context.tenantId(),
+                blankToNull(refundNo), blankToNull(paymentNo), blankToNull(orderNo),
+                parseRefundStatus(status), from, to);
+        long total = refundOrderRepository.countSearch(filter);
+        List<RefundView> items = refundOrderRepository
+                .search(filter, normalizedSize, (long) normalizedPage * normalizedSize)
+                .stream()
+                .map(RefundView::from)
+                .toList();
+        return new PageView<>(items, normalizedPage, normalizedSize, total);
+    }
+
+    private RefundStatus parseRefundStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        try {
+            return RefundStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "非法退款状态: " + status);
+        }
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Transactional(readOnly = true)

@@ -81,3 +81,65 @@
   font-weight: 500;
   word-break: break-all;
 }
+
+/* ---------- 商品中心 ---------- */
+.product-entry-card .ant-card-body {
+  padding: 16px 18px;
+}
+
+.product-entry {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.product-entry-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  flex: 0 0 auto;
+}
+
+.product-entry-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.product-entry-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 3px;
+}
+
+.product-entry-desc {
+  font-size: 12.5px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.product-entry-arrow {
+  color: #cbd5e1;
+  flex: 0 0 auto;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.product-entry-card:hover .product-entry-arrow {
+  color: #2563eb;
+  transform: translateX(3px);
+}
+
+.rule-tier-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+}

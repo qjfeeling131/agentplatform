@@ -19,6 +19,7 @@ export function LoginScreen({
   heroDesc,
   features,
   accounts,
+  appId,
 }: {
   badge: string;
   brandName: string;
@@ -28,6 +29,8 @@ export function LoginScreen({
   heroDesc: string;
   features: { title: string; desc: string }[];
   accounts: DemoAccount[];
+  /** 登录时写入令牌的应用 ID（商品/交易服务要求令牌含 app_id 上下文）。 */
+  appId?: string;
 }) {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -42,7 +45,7 @@ export function LoginScreen({
   async function submit(values: { username: string; password: string }) {
     setLoading(true);
     try {
-      await login(values.username.trim(), values.password);
+      await login(values.username.trim(), values.password, appId);
       message.success('登录成功');
       navigate(redirect, { replace: true });
     } catch (error: any) {

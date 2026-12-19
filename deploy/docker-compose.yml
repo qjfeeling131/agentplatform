@@ -27,6 +27,7 @@ x-backend: &backend
     EAP_LANGGRAPH_ADAPTER_URL: http://langgraph-adapter:5222
     EAP_ORDER_URL: ${EAP_ORDER_URL:-http://order-service:8081}
     EAP_PAYMENT_URL: ${EAP_PAYMENT_URL:-http://payment-service:8082}
+    EAP_PRODUCT_URL: ${EAP_PRODUCT_URL:-http://product-service:8083}
     JWT_SECRET: ${JWT_SECRET:-eap-local-jwt-secret}
     EAP_INTERNAL_TOKEN: ${EAP_INTERNAL_TOKEN:-eap-local-internal-token}
     EAP_DEMO_PASSWORD: ${EAP_DEMO_PASSWORD:-eap123456}
@@ -258,6 +259,14 @@ services:
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
       TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
+      # 支付宝真实渠道凭证：仅从宿主环境变量或 deploy/.env 注入，仓库内不放置任何真实密钥。
+      # 全部留空时渠道保持“未配置”状态，发起 ALIPAY 支付会快速失败，不影响 MOCK/微信桩链路。
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+      ALIPAY_PUBLIC_KEY: ${ALIPAY_PUBLIC_KEY:-}
+      ALIPAY_GATEWAY: ${ALIPAY_GATEWAY:-https://openapi.alipay.com/gateway.do}
+      ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
+      TRADE_ALIPAY_DEFAULT_MERCHANT_ID: ${TRADE_ALIPAY_DEFAULT_MERCHANT_ID:-MERCHANT_DEFAULT}
     ports:
       - "18082:8082"
     depends_on:
@@ -265,6 +274,25 @@ services:
         condition: service_healthy
       order-service:
         condition: service_started
+    networks:
+      - eap
+
+  product-service:
+    build:
+      context: ../trade-platform
+      dockerfile: product-service/Dockerfile.runtime
+    container_name: product-service
+    restart: unless-stopped
+    environment:
+      PRODUCT_DB_URL: jdbc:postgresql://postgres:5432/product_center
+      PRODUCT_DB_USER: product_center
+      PRODUCT_DB_PASSWORD: product_center
+      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
+    ports:
+      - "18083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - eap
 

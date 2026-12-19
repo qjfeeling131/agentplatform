@@ -42,7 +42,25 @@ public enum TradeErrorCode {
     // ===== 退款 =====
     REFUND_NOT_FOUND("T404301", "退款单不存在", 404, ErrorCategory.BUSINESS),
     REFUND_AMOUNT_EXCEEDED("T409301", "退款金额超过可退金额", 409, ErrorCategory.BUSINESS),
-    REFUND_STATE_CONFLICT("T409302", "退款单当前状态不允许该操作", 409, ErrorCategory.BUSINESS);
+    REFUND_STATE_CONFLICT("T409302", "退款单当前状态不允许该操作", 409, ErrorCategory.BUSINESS),
+
+    // ===== 商品中心 =====
+    PRODUCT_NOT_FOUND("T404401", "商品不存在", 404, ErrorCategory.BUSINESS),
+    CATEGORY_NOT_FOUND("T404402", "商品类目不存在", 404, ErrorCategory.BUSINESS),
+    SKU_NOT_FOUND("T404403", "商品 SKU 不存在", 404, ErrorCategory.BUSINESS),
+    PRICE_LIST_NOT_FOUND("T404404", "价格表不存在", 404, ErrorCategory.BUSINESS),
+    PRICE_RULE_NOT_FOUND("T422401", "定价规则不存在", 422, ErrorCategory.BUSINESS),
+    PRICE_QUOTE_NOT_FOUND("T404405", "报价单不存在", 404, ErrorCategory.BUSINESS),
+    GRANT_NOT_FOUND("T404406", "渠道授权不存在", 404, ErrorCategory.BUSINESS),
+    PRODUCT_STATE_INVALID("T409401", "商品当前状态不允许该操作", 409, ErrorCategory.BUSINESS),
+    PRODUCT_NOT_AUTHORIZED("T403401", "商品未授权在该渠道销售", 403, ErrorCategory.BUSINESS),
+    PRICE_RULE_CONFLICT("T409402", "定价规则与已发布规则冲突", 409, ErrorCategory.BUSINESS),
+    PRICE_QUOTE_EXPIRED("T409403", "报价已过期，请重新试算", 409, ErrorCategory.BUSINESS),
+    PRICE_RULE_INVALID("T400401", "定价规则不合法", 400, ErrorCategory.BUSINESS),
+    PRICE_NOT_CONFIGURED("T422402", "商品未配置有效销售价格", 422, ErrorCategory.BUSINESS),
+    CATEGORY_CYCLE_DETECTED("T400402", "类目父级关系存在环", 400, ErrorCategory.BUSINESS),
+    SKU_CODE_DUPLICATED("T409404", "SKU 编码在租户内已存在", 409, ErrorCategory.BUSINESS),
+    GRANT_REVOKED("T409405", "渠道授权已撤销", 409, ErrorCategory.BUSINESS);
 
     private final String code;
     private final String message;

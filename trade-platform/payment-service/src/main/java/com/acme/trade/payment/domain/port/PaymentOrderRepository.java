@@ -1,6 +1,7 @@
 package com.acme.trade.payment.domain.port;
 
 import com.acme.trade.payment.domain.model.PaymentOrder;
+import com.acme.trade.payment.domain.model.PaymentStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -10,6 +11,21 @@ import java.util.Optional;
  * 支付单仓储端口。
  */
 public interface PaymentOrderRepository {
+
+    /**
+     * 支付单后台列表查询条件。appId/tenantId 由上下文强制注入；
+     * 单号类为大小写不敏感模糊匹配；channelCode/status 为精确匹配；时间过滤 created_at。
+     */
+    record PaymentSearchFilter(String appId,
+                               String tenantId,
+                               String paymentNo,
+                               String orderNo,
+                               String channelCode,
+                               PaymentStatus status,
+                               Instant from,
+                               Instant to) {
+    }
+
 
     void insert(PaymentOrder paymentOrder);
 
@@ -40,4 +56,14 @@ public interface PaymentOrderRepository {
      */
     List<PaymentOrder> listUnresolvedBetween(String appId, String tenantId, Instant from,
                                              Instant to, String channelCode);
+
+    /**
+     * 后台分页查询支付单，排序为 created_at DESC, payment_no DESC。
+     */
+    List<PaymentOrder> search(PaymentSearchFilter filter, int limit, long offset);
+
+    /**
+     * 后台分页查询总数，条件与 {@link #search} 完全一致。
+     */
+    long countSearch(PaymentSearchFilter filter);
 }

@@ -4,6 +4,8 @@ import com.acme.trade.payment.domain.model.ClientContext;
 import com.acme.trade.payment.domain.model.CreatePaymentSpec;
 import com.acme.trade.payment.domain.model.PaymentOrder;
 import com.acme.trade.payment.domain.port.ReconciliationRepository;
+import com.acme.trade.payment.domain.port.ReconciliationRepository.BatchRow;
+import com.acme.trade.payment.domain.port.ReconciliationRepository.DetailRow;
 import com.acme.trade.payment.support.InMemory;
 import com.acme.trade.shared.context.AppContext;
 import com.acme.trade.shared.id.TimeBasedIdGenerator;
@@ -90,6 +92,27 @@ class ReconciliationApplicationServiceTest {
         public void insertDetail(String batchNo, String paymentNo, long localAmount, long channelAmount,
                                  String status, String remark) {
             details.add(new Detail(paymentNo, status, channelAmount));
+        }
+
+        @Override
+        public List<BatchRow> searchBatches(String appId, String tenantId, String bizDate,
+                                            String channelCode, int limit, long offset) {
+            return List.of();
+        }
+
+        @Override
+        public long countBatches(String appId, String tenantId, String bizDate, String channelCode) {
+            return 0L;
+        }
+
+        @Override
+        public java.util.Optional<BatchRow> findBatch(String appId, String tenantId, String batchNo) {
+            return java.util.Optional.empty();
+        }
+
+        @Override
+        public List<DetailRow> listDetails(String batchNo) {
+            return List.of();
         }
     }
 

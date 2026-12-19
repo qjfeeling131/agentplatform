@@ -5,6 +5,7 @@ import com.acme.trade.payment.domain.model.PaymentOrder;
 import com.acme.trade.payment.domain.model.PaymentStatus;
 import com.acme.trade.payment.domain.model.PaymentStatusEntry;
 import com.acme.trade.payment.domain.port.PaymentOrderRepository;
+import com.acme.trade.payment.domain.port.PaymentOrderRepository.PaymentSearchFilter;
 import com.acme.trade.shared.error.DuplicateResourceException;
 import com.acme.trade.shared.error.SystemException;
 import com.acme.trade.shared.error.TradeErrorCode;
@@ -161,6 +162,65 @@ public class JdbcPaymentOrderRepository implements PaymentOrderRepository {
                         this::mapRow, appId, tenantId, channelCode,
                         JdbcTimes.toTimestamp(from), JdbcTimes.toTimestamp(to))
                 .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public List<PaymentOrder> search(PaymentSearchFilter filter, int limit, long offset) {
+        WhereClause where = buildWhere(filter);
+        String sql = SELECT + where.sql()
+                + " ORDER BY created_at DESC, payment_no DESC LIMIT ? OFFSET ?";
+        List<Object> args = new java.util.ArrayList<>(where.args());
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query(sql, this::mapRow, args.toArray())
+                .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public long countSearch(PaymentSearchFilter filter) {
+        WhereClause where = buildWhere(filter);
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM payment_order" + where.sql(),
+                Long.class, where.args().toArray());
+        return count == null ? 0L : count;
+    }
+
+    /**
+     * 构造强制 app_id + tenant_id 隔离的动态查询条件。
+     */
+    private WhereClause buildWhere(PaymentSearchFilter filter) {
+        StringBuilder sql = new StringBuilder(" WHERE app_id = ? AND tenant_id = ?");
+        List<Object> args = new java.util.ArrayList<>();
+        args.add(filter.appId());
+        args.add(filter.tenantId());
+        if (filter.paymentNo() != null && !filter.paymentNo().isBlank()) {
+            sql.append(" AND LOWER(payment_no) LIKE ?");
+            args.add("%" + filter.paymentNo().trim().toLowerCase() + "%");
+        }
+        if (filter.orderNo() != null && !filter.orderNo().isBlank()) {
+            sql.append(" AND LOWER(order_no) LIKE ?");
+            args.add("%" + filter.orderNo().trim().toLowerCase() + "%");
+        }
+        if (filter.channelCode() != null && !filter.channelCode().isBlank()) {
+            sql.append(" AND channel_code = ?");
+            args.add(filter.channelCode().trim());
+        }
+        if (filter.status() != null) {
+            sql.append(" AND status = ?");
+            args.add(filter.status().name());
+        }
+        if (filter.from() != null) {
+            sql.append(" AND created_at >= ?");
+            args.add(JdbcTimes.toTimestamp(filter.from()));
+        }
+        if (filter.to() != null) {
+            sql.append(" AND created_at < ?");
+            args.add(JdbcTimes.toTimestamp(filter.to()));
+        }
+        return new WhereClause(sql.toString(), args);
+    }
+
+    private record WhereClause(String sql, List<Object> args) {
     }
 
     private Row mapRow(ResultSet rs, int rowNum) throws SQLException {

@@ -150,6 +150,38 @@ class PaymentFlowTest {
                 .isEqualTo(TradeErrorCode.REFUND_AMOUNT_EXCEEDED);
     }
 
+    @Test
+    void createPaymentWithSameIdempotencyKeyButDifferentRequestShouldFail() {
+        paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-CONFLICT-1");
+
+        // 幂等指纹由 orderNo|channelCode|paymentMethod 构成，更换渠道即视为不同请求。
+        CreatePaymentCommand differentChannel = new CreatePaymentCommand(
+                ORDER_NO, "ALIPAY", "JSAPI", "WECHAT_MINI_PROGRAM", "OPENID", "127.0.0.1");
+        assertThatThrownBy(() -> paymentService.createPayment(CONTEXT, differentChannel, "IDEM-CONFLICT-1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.IDEMPOTENCY_KEY_REUSED);
+    }
+
+    @Test
+    void paymentShouldBeIsolatedAcrossAppAndTenantContexts() {
+        PaymentView created = paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-ISO-PAY");
+        AppContext otherApp = new AppContext("APP2", "T1", "TRACE2");
+        AppContext otherTenant = new AppContext("APP1", "T2", "TRACE3");
+
+        assertThatThrownBy(() -> paymentService.getPayment(otherApp, created.paymentNo()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.PAYMENT_NOT_FOUND);
+        assertThatThrownBy(() -> paymentService.getPayment(otherTenant, created.paymentNo()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.PAYMENT_NOT_FOUND);
+
+        assertThat(paymentService.getPayment(CONTEXT, created.paymentNo()).paymentNo())
+                .isEqualTo(created.paymentNo());
+    }
+
     private PaymentView payMockPayment() {
         PaymentView created = paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-PAY-1");
         paymentService.pay(CONTEXT, created.paymentNo(), new PayCommand("JSAPI", "H5", "OPENID", null));

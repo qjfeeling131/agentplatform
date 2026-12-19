@@ -1,8 +1,10 @@
 import { LoginScreen } from '../../../shared/login';
+import { ADMIN_APP_ID } from './product/productShared';
 
 export default function Login() {
   return (
     <LoginScreen
+      appId={ADMIN_APP_ID}
       badge="EAP"
       brandName="Agent 管理控制台"
       brandSub="AGENT MANAGEMENT"

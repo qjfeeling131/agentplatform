@@ -183,10 +183,11 @@ export interface LoginResult {
   user: SessionUser;
 }
 
-export function loginRequest(username: string, password: string) {
+export function loginRequest(username: string, password: string, appId?: string) {
   return request<LoginResult>('/iam/token', {
     method: 'POST',
-    body: { username, password },
+    // 商品/交易等公共服务依赖网关注入的 X-App-Id，令牌必须携带 app_id 声明。
+    body: { username, password, ...(appId ? { app_id: appId } : {}) },
     skipAuthRedirect: true,
   });
 }

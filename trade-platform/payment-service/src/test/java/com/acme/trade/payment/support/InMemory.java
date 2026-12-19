@@ -7,6 +7,8 @@ import com.acme.trade.payment.domain.port.MerchantRoute;
 import com.acme.trade.payment.domain.port.MerchantRouteResolver;
 import com.acme.trade.payment.domain.port.OrderCenterPort;
 import com.acme.trade.payment.domain.port.OrderSnapshot;
+import com.acme.trade.payment.domain.port.PaymentOrderRepository.PaymentSearchFilter;
+import com.acme.trade.payment.domain.port.RefundOrderRepository.RefundSearchFilter;
 import com.acme.trade.shared.idempotency.IdempotencyRecord;
 import com.acme.trade.shared.outbox.OutboxMessage;
 
@@ -97,6 +99,37 @@ public final class InMemory {
                             && !payment.createdAt().isBefore(from) && payment.createdAt().isBefore(to))
                     .toList();
         }
+
+        @Override
+        public List<PaymentOrder> search(PaymentSearchFilter filter, int limit, long offset) {
+            return filtered(filter)
+                    .sorted(java.util.Comparator
+                            .comparing(PaymentOrder::createdAt).reversed()
+                            .thenComparing(PaymentOrder::paymentNo, java.util.Comparator.reverseOrder()))
+                    .skip(offset)
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public long countSearch(PaymentSearchFilter filter) {
+            return filtered(filter).count();
+        }
+
+        private java.util.stream.Stream<PaymentOrder> filtered(PaymentSearchFilter filter) {
+            return orders.values().stream()
+                    .filter(payment -> payment.appId().equals(filter.appId())
+                            && payment.tenantId().equals(filter.tenantId()))
+                    .filter(payment -> filter.paymentNo() == null
+                            || payment.paymentNo().toLowerCase().contains(filter.paymentNo().toLowerCase()))
+                    .filter(payment -> filter.orderNo() == null
+                            || payment.orderNo().toLowerCase().contains(filter.orderNo().toLowerCase()))
+                    .filter(payment -> filter.channelCode() == null
+                            || filter.channelCode().equals(payment.channelCode()))
+                    .filter(payment -> filter.status() == null || payment.status() == filter.status())
+                    .filter(payment -> filter.from() == null || !payment.createdAt().isBefore(filter.from()))
+                    .filter(payment -> filter.to() == null || payment.createdAt().isBefore(filter.to()));
+        }
     }
 
     public static final class PaymentAttemptRepository
@@ -157,6 +190,37 @@ public final class InMemory {
         @Override
         public List<RefundOrder> listByPaymentNo(String paymentNo) {
             return refunds.values().stream().filter(refund -> refund.paymentNo().equals(paymentNo)).toList();
+        }
+
+        @Override
+        public List<RefundOrder> search(RefundSearchFilter filter, int limit, long offset) {
+            return filtered(filter)
+                    .sorted(java.util.Comparator
+                            .comparing(RefundOrder::requestedAt).reversed()
+                            .thenComparing(RefundOrder::refundNo, java.util.Comparator.reverseOrder()))
+                    .skip(offset)
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public long countSearch(RefundSearchFilter filter) {
+            return filtered(filter).count();
+        }
+
+        private java.util.stream.Stream<RefundOrder> filtered(RefundSearchFilter filter) {
+            return refunds.values().stream()
+                    .filter(refund -> refund.appId().equals(filter.appId())
+                            && refund.tenantId().equals(filter.tenantId()))
+                    .filter(refund -> filter.refundNo() == null
+                            || refund.refundNo().toLowerCase().contains(filter.refundNo().toLowerCase()))
+                    .filter(refund -> filter.paymentNo() == null
+                            || refund.paymentNo().toLowerCase().contains(filter.paymentNo().toLowerCase()))
+                    .filter(refund -> filter.orderNo() == null
+                            || refund.orderNo().toLowerCase().contains(filter.orderNo().toLowerCase()))
+                    .filter(refund -> filter.status() == null || refund.status() == filter.status())
+                    .filter(refund -> filter.from() == null || !refund.requestedAt().isBefore(filter.from()))
+                    .filter(refund -> filter.to() == null || refund.requestedAt().isBefore(filter.to()));
         }
     }
 

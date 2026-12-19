@@ -2,6 +2,7 @@ package com.acme.trade.order.support;
 
 import com.acme.trade.order.domain.model.OrderRefundRecord;
 import com.acme.trade.order.domain.model.TradeOrder;
+import com.acme.trade.order.domain.port.OrderRepository.OrderSearchFilter;
 import com.acme.trade.shared.idempotency.IdempotencyRecord;
 import com.acme.trade.shared.outbox.OutboxMessage;
 
@@ -64,6 +65,37 @@ public final class InMemory {
                     .filter(order -> order.isExpired(now))
                     .limit(limit)
                     .toList();
+        }
+
+        @Override
+        public List<TradeOrder> search(OrderSearchFilter filter, int limit, long offset) {
+            return filtered(filter)
+                    .sorted(java.util.Comparator
+                            .comparing(TradeOrder::createdAt).reversed()
+                            .thenComparing(TradeOrder::orderNo, java.util.Comparator.reverseOrder()))
+                    .skip(offset)
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public long countSearch(OrderSearchFilter filter) {
+            return filtered(filter).count();
+        }
+
+        private java.util.stream.Stream<TradeOrder> filtered(OrderSearchFilter filter) {
+            return orders.values().stream()
+                    .filter(order -> order.appId().equals(filter.appId())
+                            && order.tenantId().equals(filter.tenantId()))
+                    .filter(order -> filter.orderNo() == null
+                            || order.orderNo().toLowerCase().contains(filter.orderNo().toLowerCase()))
+                    .filter(order -> filter.bizOrderNo() == null
+                            || order.bizOrderNo().toLowerCase().contains(filter.bizOrderNo().toLowerCase()))
+                    .filter(order -> filter.status() == null || order.status() == filter.status())
+                    .filter(order -> filter.externalUserId() == null
+                            || filter.externalUserId().equals(order.externalUserId()))
+                    .filter(order -> filter.from() == null || !order.createdAt().isBefore(filter.from()))
+                    .filter(order -> filter.to() == null || order.createdAt().isBefore(filter.to()));
         }
 
         public int size() {

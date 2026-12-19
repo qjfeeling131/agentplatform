@@ -18,6 +18,8 @@ export interface ShellMenu {
   key: string;
   label: string;
   icon?: ReactNode;
+  /** 二级菜单；存在时该项渲染为可展开分组，key 仅用于展开标识。 */
+  children?: ShellMenu[];
 }
 
 export function ConsoleShell({
@@ -34,18 +36,23 @@ export function ConsoleShell({
   menus: ShellMenu[];
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const [openKeys, setOpenKeys] = useState<string[]>(() =>
+    menus.filter((item) => item.children?.length).map((item) => item.key),
+  );
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
+  const flatMenus = useMemo(() => menus.flatMap((item) => (item.children?.length ? item.children : [item])), [menus]);
+
   const selected = useMemo(() => {
-    const matched = menus
+    const matched = flatMenus
       .filter((item) => location.pathname === item.key || location.pathname.startsWith(`${item.key}/`))
       .sort((a, b) => b.key.length - a.key.length);
-    return matched[0]?.key ?? menus[0]?.key;
-  }, [location.pathname, menus]);
+    return matched[0]?.key ?? flatMenus[0]?.key;
+  }, [location.pathname, flatMenus]);
 
-  const title = menus.find((item) => item.key === selected)?.label || brandName;
+  const title = flatMenus.find((item) => item.key === selected)?.label || brandName;
 
   async function handleLogout() {
     await logout();
@@ -80,11 +87,26 @@ export function ConsoleShell({
           mode="inline"
           theme="dark"
           selectedKeys={selected ? [selected] : []}
-          items={menus.map((item) => ({
-            key: item.key,
-            icon: item.icon,
-            label: <Link to={item.key}>{item.label}</Link>,
-          }))}
+          openKeys={collapsed ? undefined : openKeys}
+          onOpenChange={(keys) => setOpenKeys(keys as string[])}
+          items={menus.map((item) =>
+            item.children?.length
+              ? {
+                  key: item.key,
+                  icon: item.icon,
+                  label: item.label,
+                  children: item.children.map((child) => ({
+                    key: child.key,
+                    icon: child.icon,
+                    label: <Link to={child.key}>{child.label}</Link>,
+                  })),
+                }
+              : {
+                  key: item.key,
+                  icon: item.icon,
+                  label: <Link to={item.key}>{item.label}</Link>,
+                },
+          )}
         />
       </Sider>
       <Layout className={`eap-main ${collapsed ? 'collapsed' : ''}`}>

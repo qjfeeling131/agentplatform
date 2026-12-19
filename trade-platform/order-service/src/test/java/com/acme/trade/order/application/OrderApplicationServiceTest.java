@@ -31,6 +31,8 @@ class OrderApplicationServiceTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC);
     private static final AppContext CONTEXT = new AppContext("APP1", "T1", "TRACE1");
+    private static final AppContext OTHER_APP_CONTEXT = new AppContext("APP2", "T1", "TRACE2");
+    private static final AppContext OTHER_TENANT_CONTEXT = new AppContext("APP1", "T2", "TRACE3");
 
     private InMemory.OrderRepository orderRepository;
     private InMemory.RefundViewRepository refundViewRepository;
@@ -176,6 +178,31 @@ class OrderApplicationServiceTest {
         assertThat(outboxStore.messages())
                 .extracting(message -> message.eventType())
                 .contains("order.closed");
+    }
+
+    @Test
+    void orderShouldBeIsolatedAcrossAppAndTenantContexts() {
+        OrderView created = applicationService.createOrder(CONTEXT, newCommand("SUB-ISO"), "IDEM-ISO-1");
+
+        // 不同 App 或不同租户读取同一订单号均按“不存在”处理，避免泄露资源存在性。
+        assertThatThrownBy(() -> applicationService.getOrder(OTHER_APP_CONTEXT, created.orderNo()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.ORDER_NOT_FOUND);
+        assertThatThrownBy(() -> applicationService.getOrder(OTHER_TENANT_CONTEXT, created.orderNo()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.ORDER_NOT_FOUND);
+
+        // 越权取消在加载聚合阶段即被拒绝，订单仍归属原上下文且保持 CREATED。
+        assertThatThrownBy(() -> applicationService.cancelOrder(OTHER_APP_CONTEXT,
+                new CancelOrderCommand(created.orderNo(), "越权取消", "INTRUDER")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.ORDER_NOT_FOUND);
+
+        OrderView owned = applicationService.getOrder(CONTEXT, created.orderNo());
+        assertThat(owned.status()).isEqualTo(OrderStatus.CREATED.name());
     }
 
     private CreateOrderCommand newCommand(String bizOrderNo) {

@@ -1,30 +1,72 @@
 package com.acme.trade.payment.infrastructure.channel;
 
+import com.acme.trade.payment.domain.port.ChannelNotification;
 import com.acme.trade.payment.domain.port.ChannelPayRequest;
 import com.acme.trade.payment.domain.port.ChannelPayResult;
 import com.acme.trade.payment.domain.port.ChannelRefundRequest;
 import com.acme.trade.payment.domain.port.ChannelRefundResult;
+import com.acme.trade.payment.domain.port.ChannelResultStatus;
+import com.acme.trade.payment.domain.port.PaymentChannelPort;
+import com.acme.trade.payment.infrastructure.channel.alipay.AlipayGatewayOperations;
+import com.acme.trade.payment.infrastructure.channel.alipay.AlipaySettings;
+import com.acme.trade.shared.error.BusinessException;
+import com.acme.trade.shared.error.SystemException;
+import com.acme.trade.shared.error.TradeErrorCode;
+import com.alipay.api.AlipayApiException;
+import com.alipay.api.internal.util.AlipaySignature;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 支付宝适配器。
+ * 支付宝官方渠道适配器（当面付扫码支付）。
  *
- * <p>当前为“接口桩”：返回 PENDING 与收银台跳转参数，真实接入需补充 RSA2 签名/验签与 alipay.trade.* 接口调用。</p>
+ * <p>职责边界：</p>
+ * <ul>
+ *   <li>本类负责平台模型 ↔ 支付宝报文的字段/状态/金额映射、异步通知解析与 RSA2 验签；</li>
+ *   <li>真实 HTTPS 调用与官方 SDK 类型封装在 {@link AlipayGatewayOperations} /
+ *       {@code OfficialAlipayGatewayOperations}，便于无凭证单测替换；</li>
+ *   <li>凭证优先取加密的商户渠道绑定，缺失项回退到部署环境变量（见 {@link AlipaySettings}）。</li>
+ * </ul>
+ *
+ * <p>支付下单走 {@code alipay.trade.precreate}，返回二维码凭证且状态为 PENDING，
+ * 最终结果以异步通知或 {@code alipay.trade.query} 补偿为准；退款走 {@code alipay.trade.refund}，
+ * 以平台退款单号作为 out_request_no 保证部分退款幂等。</p>
  */
 @Component
-public class AlipayChannelAdapter extends AbstractHmacChannelAdapter {
+public class AlipayChannelAdapter implements PaymentChannelPort {
 
     private static final Logger log = LoggerFactory.getLogger(AlipayChannelAdapter.class);
-    public static final String CHANNEL_CODE = "ALIPAY";
 
-    public AlipayChannelAdapter(ObjectMapper objectMapper) {
-        super(objectMapper);
+    public static final String CHANNEL_CODE = "ALIPAY";
+    private static final String DEFAULT_SIGN_TYPE = "RSA2";
+    private static final ZoneId ALIPAY_ZONE = ZoneId.of("Asia/Shanghai");
+    private static final DateTimeFormatter NOTIFY_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final ObjectMapper objectMapper;
+    private final AlipayGatewayOperations gateway;
+    private final AlipaySettings settings;
+
+    public AlipayChannelAdapter(ObjectMapper objectMapper,
+                                AlipayGatewayOperations gateway,
+                                AlipaySettings settings) {
+        this.objectMapper = objectMapper;
+        this.gateway = gateway;
+        this.settings = settings;
     }
 
     @Override
@@ -34,18 +76,247 @@ public class AlipayChannelAdapter extends AbstractHmacChannelAdapter {
 
     @Override
     public ChannelPayResult pay(ChannelPayRequest request, Map<String, String> credentials) {
-        log.warn("支付宝适配器为桩实现，仅返回收银台参数 paymentNo={}", request.paymentNo());
-        Map<String, Object> credential = new LinkedHashMap<>();
-        credential.put("provider", CHANNEL_CODE);
-        credential.put("tradeNo", "ali" + request.paymentNo());
-        credential.put("orderString", "alipay_sdk=alipay-sdk&out_trade_no=" + request.paymentNo());
-        credential.put("amount", request.amount());
-        return ChannelPayResult.pending(null, toJson(credential));
+        AlipayGatewayOperations.Credential credential = credential(credentials);
+        String subject = "EAP交易订单 " + request.orderNo();
+        try {
+            AlipayGatewayOperations.Precreate result = gateway.precreate(
+                    credential, request.paymentNo(), request.amount(), subject);
+            if (!result.success()) {
+                log.warn("支付宝预下单业务失败 paymentNo={} code={} message={}",
+                        request.paymentNo(), result.code(), result.message());
+                return ChannelPayResult.failed(
+                        result.code() == null ? "ALIPAY_PRECREATE_FAILED" : result.code(),
+                        result.message());
+            }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("provider", CHANNEL_CODE);
+            payload.put("payMode", "QRCODE");
+            payload.put("qrCode", result.qrCode());
+            payload.put("outTradeNo", request.paymentNo());
+            payload.put("amount", request.amount());
+            payload.put("currency", request.currency());
+            return ChannelPayResult.pending(result.tradeNo(), toJson(payload));
+        } catch (AlipayGatewayOperations.GatewayException e) {
+            // 网络/协议异常不能判定为失败，交给查询补偿与对账。
+            log.warn("支付宝预下单结果未知 paymentNo={}: {}", request.paymentNo(), e.getMessage());
+            return ChannelPayResult.unknown(e.getMessage());
+        }
+    }
+
+    @Override
+    public ChannelPayResult queryPayment(ChannelPayRequest request, Map<String, String> credentials) {
+        AlipayGatewayOperations.Credential credential = credential(credentials);
+        try {
+            AlipayGatewayOperations.Query query = gateway.query(credential, request.paymentNo());
+            String tradeStatus = query.tradeStatus();
+            if (isBlank(tradeStatus)) {
+                return ChannelPayResult.unknown("支付宝查询未返回 tradeStatus code=" + query.code());
+            }
+            return switch (tradeStatus.trim()) {
+                case "TRADE_SUCCESS", "TRADE_FINISHED" -> {
+                    Map<String, Object> payload = new LinkedHashMap<>();
+                    payload.put("tradeStatus", tradeStatus);
+                    payload.put("totalAmount", query.totalAmount());
+                    yield ChannelPayResult.success(query.tradeNo(), toJson(payload));
+                }
+                case "WAIT_BUYER_PAY" -> ChannelPayResult.pending(query.tradeNo(), null);
+                case "TRADE_CLOSED" ->
+                        ChannelPayResult.failed("TRADE_CLOSED", query.message());
+                default -> ChannelPayResult.unknown("未识别的支付宝交易状态: " + tradeStatus);
+            };
+        } catch (AlipayGatewayOperations.GatewayException e) {
+            log.warn("支付宝交易查询结果未知 paymentNo={}: {}", request.paymentNo(), e.getMessage());
+            return ChannelPayResult.unknown(e.getMessage());
+        }
     }
 
     @Override
     public ChannelRefundResult refund(ChannelRefundRequest request, Map<String, String> credentials) {
-        log.warn("支付宝适配器为桩实现，退款结果需以回调或查询为准 refundNo={}", request.refundNo());
-        return ChannelRefundResult.processing(null);
+        AlipayGatewayOperations.Credential credential = credential(credentials);
+        try {
+            AlipayGatewayOperations.Refund result = gateway.refund(
+                    credential, request.paymentNo(), request.refundNo(),
+                    request.amount(), request.reason());
+            if (result.success()) {
+                // 支付宝退款无独立渠道退款单号，平台退款单号(out_request_no)即幂等标识；
+                // 不把支付 tradeNo 误存为退款渠道号。
+                log.info("支付宝退款受理成功 refundNo={} paymentNo={} fundChange={}",
+                        request.refundNo(), request.paymentNo(), result.fundChange());
+                return ChannelRefundResult.success(null);
+            }
+            log.warn("支付宝退款业务失败 refundNo={} code={} message={}",
+                    request.refundNo(), result.code(), result.message());
+            return ChannelRefundResult.failed(
+                    result.code() == null ? "ALIPAY_REFUND_FAILED" : result.code(),
+                    result.message());
+        } catch (AlipayGatewayOperations.GatewayException e) {
+            log.warn("支付宝退款结果未知 refundNo={}: {}", request.refundNo(), e.getMessage());
+            return ChannelRefundResult.unknown(e.getMessage());
+        }
+    }
+
+    @Override
+    public ChannelNotification parseNotification(String rawBody) {
+        Map<String, String> params = readStringMap(rawBody);
+
+        String paymentNo = params.get("out_trade_no");
+        if (isBlank(paymentNo)) {
+            throw new BusinessException(TradeErrorCode.CHANNEL_NOTIFICATION_INVALID,
+                    "支付宝回调缺少 out_trade_no");
+        }
+        ChannelResultStatus status = mapTradeStatus(params.get("trade_status"));
+        String notificationId = firstNonBlank(
+                params.get("notify_id"), params.get("trade_no"), params.get("out_trade_no"));
+        String channelTradeNo = params.get("trade_no");
+        long amount = yuanToFen(firstNonBlank(params.get("total_amount"), params.get("receipt_amount")));
+        String currency = firstNonBlank(params.get("currency"), "CNY");
+        Instant occurredAt = parseNotifyTime(firstNonBlank(params.get("gmt_payment"), params.get("notify_time")));
+
+        // 单主体部署：支付宝 APPID 不直接等于平台商户号，统一路由到默认商户凭证；
+        // 多主体时在此改为 appId → merchantId 映射。
+        return new ChannelNotification(
+                notificationId,
+                settings.defaultMerchantId,
+                paymentNo,
+                null,
+                channelTradeNo,
+                null,
+                status,
+                amount,
+                currency,
+                occurredAt);
+    }
+
+    @Override
+    public void verifyNotification(String rawBody, Map<String, String> headers,
+                                   Map<String, String> credentials) {
+        Map<String, String> params = readStringMap(rawBody);
+        String publicKey = firstNonBlank(
+                credentials.get("alipay_public_key"),
+                credentials.get("public_key"),
+                settings.publicKey);
+        if (isBlank(publicKey)) {
+            throw new SystemException(TradeErrorCode.SYSTEM_ERROR,
+                    "支付宝渠道缺少支付宝公钥（绑定凭证 alipay_public_key 或环境变量 ALIPAY_PUBLIC_KEY），无法验签");
+        }
+        String signType = firstNonBlank(
+                params.get("sign_type"), credentials.get("sign_type"), DEFAULT_SIGN_TYPE);
+        try {
+            // rsaCheckV1 内部会移除 sign/sign_type 并按支付宝规则拼接待验签内容。
+            boolean valid = AlipaySignature.rsaCheckV1(
+                    new LinkedHashMap<>(params), publicKey.trim(), "UTF-8", signType.trim());
+            if (!valid) {
+                throw new BusinessException(TradeErrorCode.SIGNATURE_INVALID,
+                        "支付宝回调 RSA2 签名校验失败");
+            }
+        } catch (AlipayApiException e) {
+            throw new BusinessException(TradeErrorCode.SIGNATURE_INVALID,
+                    "支付宝回调验签异常: " + e.getMessage());
+        }
+    }
+
+    private ChannelResultStatus mapTradeStatus(String tradeStatus) {
+        if (isBlank(tradeStatus)) {
+            throw new BusinessException(TradeErrorCode.CHANNEL_NOTIFICATION_INVALID,
+                    "支付宝回调缺少 trade_status");
+        }
+        return switch (tradeStatus.trim()) {
+            case "TRADE_SUCCESS", "TRADE_FINISHED" -> ChannelResultStatus.SUCCESS;
+            case "WAIT_BUYER_PAY" -> ChannelResultStatus.PENDING;
+            case "TRADE_CLOSED" -> ChannelResultStatus.FAILED;
+            default -> ChannelResultStatus.UNKNOWN;
+        };
+    }
+
+    private AlipayGatewayOperations.Credential credential(Map<String, String> binding) {
+        String appId = firstNonBlank(binding.get("app_id"), binding.get("alipay_app_id"), settings.appId);
+        String privateKey = firstNonBlank(
+                binding.get("private_key"), binding.get("alipay_private_key"), settings.privateKey);
+        String publicKey = firstNonBlank(
+                binding.get("alipay_public_key"), binding.get("public_key"), settings.publicKey);
+        String gatewayUrl = firstNonBlank(binding.get("gateway"), binding.get("alipay_gateway"), settings.gateway);
+        String signType = firstNonBlank(binding.get("sign_type"), DEFAULT_SIGN_TYPE);
+        String notifyUrl = firstNonBlank(
+                binding.get("notify_url"), binding.get("alipay_notify_url"), settings.notifyUrl);
+
+        if (isBlank(appId) || isBlank(privateKey) || isBlank(publicKey)) {
+            throw new SystemException(TradeErrorCode.SYSTEM_ERROR,
+                    "支付宝渠道缺少凭证：请在商户渠道绑定凭证中配置 app_id/private_key/alipay_public_key，"
+                            + "或通过环境变量 ALIPAY_APP_ID/ALIPAY_PRIVATE_KEY/ALIPAY_PUBLIC_KEY 注入");
+        }
+        return new AlipayGatewayOperations.Credential(
+                appId.trim(), privateKey.trim(), publicKey.trim(),
+                gatewayUrl.trim(), signType.trim(), notifyUrl);
+    }
+
+    private Map<String, String> readStringMap(String rawBody) {
+        if (isBlank(rawBody)) {
+            throw new BusinessException(TradeErrorCode.CHANNEL_NOTIFICATION_INVALID, "支付宝回调报文为空");
+        }
+        try {
+            JsonNode node = objectMapper.readTree(rawBody);
+            if (node == null || !node.isObject()) {
+                throw new BusinessException(TradeErrorCode.CHANNEL_NOTIFICATION_INVALID,
+                        "支付宝回调报文不是 JSON 对象");
+            }
+            Map<String, String> map = new LinkedHashMap<>();
+            node.fields().forEachRemaining(entry -> {
+                JsonNode value = entry.getValue();
+                map.put(entry.getKey(), value == null || value.isNull() ? null : value.asText());
+            });
+            return map;
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(TradeErrorCode.CHANNEL_NOTIFICATION_INVALID,
+                    "支付宝回调报文解析失败");
+        }
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new SystemException(TradeErrorCode.SYSTEM_ERROR, "支付宝支付凭证序列化失败", e);
+        }
+    }
+
+    /** 支付宝金额单位为元（两位小数），平台内部为分（long）。 */
+    static long yuanToFen(String yuan) {
+        if (isBlank(yuan)) {
+            return 0L;
+        }
+        return new BigDecimal(yuan.trim())
+                .setScale(2, RoundingMode.HALF_UP)
+                .movePointRight(2)
+                .longValueExact();
+    }
+
+    private Instant parseNotifyTime(String text) {
+        if (isBlank(text)) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(text.trim(), NOTIFY_TIME_FORMATTER)
+                    .atZone(ALIPAY_ZONE)
+                    .toInstant();
+        } catch (DateTimeParseException e) {
+            log.debug("支付宝回调时间解析失败: {}", text);
+            return null;
+        }
+    }
+
+    private static String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (!isBlank(value)) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

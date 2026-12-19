@@ -17,9 +17,10 @@ SERVICE_PORTS = {
     "release-manager": 5215,
     "dsh-adapter": 5221,
     "langgraph-adapter": 5222,
-    # 公共交易服务（订单中心 / 支付中心），容器内端口
+    # 公共交易服务（订单中心 / 支付中心 / 商品中心），容器内端口
     "order": 8081,
     "payment": 8082,
+    "product": 8083,
 }
 
 # 每个微服务独立数据库（逻辑数据所有权）

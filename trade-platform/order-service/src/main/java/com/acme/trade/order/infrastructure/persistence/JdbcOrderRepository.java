@@ -6,6 +6,7 @@ import com.acme.trade.order.domain.model.OrderStatus;
 import com.acme.trade.order.domain.model.OrderStatusEntry;
 import com.acme.trade.order.domain.model.TradeOrder;
 import com.acme.trade.order.domain.port.OrderRepository;
+import com.acme.trade.order.domain.port.OrderRepository.OrderSearchFilter;
 import com.acme.trade.shared.error.DuplicateResourceException;
 import com.acme.trade.shared.error.SystemException;
 import com.acme.trade.shared.error.TradeErrorCode;
@@ -172,6 +173,65 @@ public class JdbcOrderRepository implements OrderRepository {
                 this::mapRow,
                 JdbcTimes.toTimestamp(now), limit);
         return rows.stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public List<TradeOrder> search(OrderSearchFilter filter, int limit, long offset) {
+        WhereClause where = buildWhere(filter);
+        String sql = SELECT_ORDER + where.sql()
+                + " ORDER BY created_at DESC, order_no DESC LIMIT ? OFFSET ?";
+        List<Object> args = new java.util.ArrayList<>(where.args());
+        args.add(limit);
+        args.add(offset);
+        List<OrderRow> rows = jdbcTemplate.query(sql, this::mapRow, args.toArray());
+        return rows.stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public long countSearch(OrderSearchFilter filter) {
+        WhereClause where = buildWhere(filter);
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM order_trade" + where.sql(),
+                Long.class, where.args().toArray());
+        return count == null ? 0L : count;
+    }
+
+    /**
+     * 构造强制 app_id + tenant_id 隔离的动态查询条件。
+     */
+    private WhereClause buildWhere(OrderSearchFilter filter) {
+        StringBuilder sql = new StringBuilder(" WHERE app_id = ? AND tenant_id = ?");
+        List<Object> args = new java.util.ArrayList<>();
+        args.add(filter.appId());
+        args.add(filter.tenantId());
+        if (filter.orderNo() != null && !filter.orderNo().isBlank()) {
+            sql.append(" AND LOWER(order_no) LIKE ?");
+            args.add("%" + filter.orderNo().trim().toLowerCase() + "%");
+        }
+        if (filter.bizOrderNo() != null && !filter.bizOrderNo().isBlank()) {
+            sql.append(" AND LOWER(biz_order_no) LIKE ?");
+            args.add("%" + filter.bizOrderNo().trim().toLowerCase() + "%");
+        }
+        if (filter.status() != null) {
+            sql.append(" AND status = ?");
+            args.add(filter.status().name());
+        }
+        if (filter.externalUserId() != null && !filter.externalUserId().isBlank()) {
+            sql.append(" AND external_user_id = ?");
+            args.add(filter.externalUserId().trim());
+        }
+        if (filter.from() != null) {
+            sql.append(" AND created_at >= ?");
+            args.add(JdbcTimes.toTimestamp(filter.from()));
+        }
+        if (filter.to() != null) {
+            sql.append(" AND created_at < ?");
+            args.add(JdbcTimes.toTimestamp(filter.to()));
+        }
+        return new WhereClause(sql.toString(), args);
+    }
+
+    private record WhereClause(String sql, List<Object> args) {
     }
 
     private OrderRow mapRow(ResultSet rs, int rowNum) throws SQLException {

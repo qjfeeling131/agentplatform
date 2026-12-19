@@ -1,9 +1,14 @@
 package com.acme.trade.payment.application;
 
+import com.acme.trade.payment.application.view.PageView;
+import com.acme.trade.payment.application.view.ReconciliationBatchDetailView;
 import com.acme.trade.payment.application.view.ReconciliationBatchView;
+import com.acme.trade.payment.application.view.ReconciliationDetailView;
 import com.acme.trade.payment.domain.model.PaymentOrder;
 import com.acme.trade.payment.domain.port.PaymentOrderRepository;
 import com.acme.trade.payment.domain.port.ReconciliationRepository;
+import com.acme.trade.payment.domain.port.ReconciliationRepository.BatchRow;
+import com.acme.trade.payment.domain.port.ReconciliationRepository.DetailRow;
 import com.acme.trade.shared.context.AppContext;
 import com.acme.trade.shared.error.BusinessException;
 import com.acme.trade.shared.error.TradeErrorCode;
@@ -91,5 +96,57 @@ public class ReconciliationApplicationService {
                 batchNo, date, channelCode, total, matched, mismatched);
         return new ReconciliationBatchView(batchNo, date.toString(), channelCode,
                 total, matched, mismatched, now);
+    }
+
+    /**
+     * 对账批次分页查询。appId/tenantId 强制取上下文；page 从 0 开始，size 收敛到 [1,100]。
+     */
+    @Transactional(readOnly = true)
+    public PageView<ReconciliationBatchView> listBatches(AppContext context, int page, int size,
+                                                         String bizDate, String channelCode) {
+        int normalizedPage = Math.max(page, 0);
+        int normalizedSize = Math.min(Math.max(size, 1), 100);
+        String normalizedBizDate = blankToNull(bizDate);
+        String normalizedChannel = blankToNull(channelCode);
+        long total = reconciliationRepository.countBatches(
+                context.appId(), context.tenantId(), normalizedBizDate, normalizedChannel);
+        List<ReconciliationBatchView> items = reconciliationRepository
+                .searchBatches(context.appId(), context.tenantId(), normalizedBizDate, normalizedChannel,
+                        normalizedSize, (long) normalizedPage * normalizedSize)
+                .stream()
+                .map(ReconciliationApplicationService::toBatchView)
+                .toList();
+        return new PageView<>(items, normalizedPage, normalizedSize, total);
+    }
+
+    /**
+     * 查询批次详情（含明细）。批次不存在或不属于当前上下文时抛 NOT_FOUND。
+     */
+    @Transactional(readOnly = true)
+    public ReconciliationBatchDetailView getBatchDetail(AppContext context, String batchNo) {
+        BatchRow batch = reconciliationRepository.findBatch(context.appId(), context.tenantId(), batchNo)
+                .orElseThrow(() -> new BusinessException(TradeErrorCode.NOT_FOUND,
+                        "对账批次不存在: " + batchNo));
+        List<ReconciliationDetailView> details = reconciliationRepository.listDetails(batchNo).stream()
+                .map(ReconciliationApplicationService::toDetailView)
+                .toList();
+        return new ReconciliationBatchDetailView(
+                batch.batchNo(), batch.bizDate(), batch.channelCode(),
+                batch.totalCount(), batch.matchedCount(), batch.mismatchedCount(),
+                batch.createdAt(), details);
+    }
+
+    private static ReconciliationBatchView toBatchView(BatchRow row) {
+        return new ReconciliationBatchView(row.batchNo(), row.bizDate(), row.channelCode(),
+                row.totalCount(), row.matchedCount(), row.mismatchedCount(), row.createdAt());
+    }
+
+    private static ReconciliationDetailView toDetailView(DetailRow row) {
+        return new ReconciliationDetailView(row.batchNo(), row.paymentNo(), row.localAmount(),
+                row.channelAmount(), row.diffType(), row.remark(), row.createdAt());
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

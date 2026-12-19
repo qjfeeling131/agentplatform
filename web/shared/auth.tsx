@@ -19,7 +19,7 @@ import type { SessionUser } from './api';
 interface AuthContextValue {
   user: SessionUser | null;
   ready: boolean;
-  login: (username: string, password: string) => Promise<SessionUser>;
+  login: (username: string, password: string, appId?: string) => Promise<SessionUser>;
   logout: () => Promise<void>;
   has: (permission: string) => boolean;
 }
@@ -66,8 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const result = await loginRequest(username, password);
+  const login = useCallback(async (username: string, password: string, appId?: string) => {
+    const result = await loginRequest(username, password, appId);
     saveSession(result.access_token, result.user, result.refresh_token);
     setUser(result.user);
     return result.user;

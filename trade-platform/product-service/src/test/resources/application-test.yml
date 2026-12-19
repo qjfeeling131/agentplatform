@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:product_center;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ''
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+trade:
+  outbox:
+    relay-interval-ms: 3600000
+    batch-size: 100
+
+product:
+  quote:
+    ttl-seconds: 900
+  publish:
+    require-price: true
+
+logging:
+  level:
+    com.acme.trade: INFO

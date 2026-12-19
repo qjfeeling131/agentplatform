@@ -4,6 +4,7 @@ import com.acme.trade.payment.domain.model.RefundOrder;
 import com.acme.trade.payment.domain.model.RefundStatus;
 import com.acme.trade.payment.domain.model.RefundStatusEntry;
 import com.acme.trade.payment.domain.port.RefundOrderRepository;
+import com.acme.trade.payment.domain.port.RefundOrderRepository.RefundSearchFilter;
 import com.acme.trade.shared.error.DuplicateResourceException;
 import com.acme.trade.shared.error.SystemException;
 import com.acme.trade.shared.error.TradeErrorCode;
@@ -114,6 +115,65 @@ public class JdbcRefundOrderRepository implements RefundOrderRepository {
     public List<RefundOrder> listByPaymentNo(String paymentNo) {
         return jdbcTemplate.query(SELECT + " WHERE payment_no = ? ORDER BY id", this::mapRow, paymentNo)
                 .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public List<RefundOrder> search(RefundSearchFilter filter, int limit, long offset) {
+        WhereClause where = buildWhere(filter);
+        String sql = SELECT + where.sql()
+                + " ORDER BY requested_at DESC, refund_no DESC LIMIT ? OFFSET ?";
+        List<Object> args = new java.util.ArrayList<>(where.args());
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query(sql, this::mapRow, args.toArray())
+                .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public long countSearch(RefundSearchFilter filter) {
+        WhereClause where = buildWhere(filter);
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM refund_order" + where.sql(),
+                Long.class, where.args().toArray());
+        return count == null ? 0L : count;
+    }
+
+    /**
+     * 构造强制 app_id + tenant_id 隔离的动态查询条件，时间过滤 requested_at。
+     */
+    private WhereClause buildWhere(RefundSearchFilter filter) {
+        StringBuilder sql = new StringBuilder(" WHERE app_id = ? AND tenant_id = ?");
+        List<Object> args = new java.util.ArrayList<>();
+        args.add(filter.appId());
+        args.add(filter.tenantId());
+        if (filter.refundNo() != null && !filter.refundNo().isBlank()) {
+            sql.append(" AND LOWER(refund_no) LIKE ?");
+            args.add("%" + filter.refundNo().trim().toLowerCase() + "%");
+        }
+        if (filter.paymentNo() != null && !filter.paymentNo().isBlank()) {
+            sql.append(" AND LOWER(payment_no) LIKE ?");
+            args.add("%" + filter.paymentNo().trim().toLowerCase() + "%");
+        }
+        if (filter.orderNo() != null && !filter.orderNo().isBlank()) {
+            sql.append(" AND LOWER(order_no) LIKE ?");
+            args.add("%" + filter.orderNo().trim().toLowerCase() + "%");
+        }
+        if (filter.status() != null) {
+            sql.append(" AND status = ?");
+            args.add(filter.status().name());
+        }
+        if (filter.from() != null) {
+            sql.append(" AND requested_at >= ?");
+            args.add(JdbcTimes.toTimestamp(filter.from()));
+        }
+        if (filter.to() != null) {
+            sql.append(" AND requested_at < ?");
+            args.add(JdbcTimes.toTimestamp(filter.to()));
+        }
+        return new WhereClause(sql.toString(), args);
+    }
+
+    private record WhereClause(String sql, List<Object> args) {
     }
 
     private Row mapRow(ResultSet rs, int rowNum) throws SQLException {

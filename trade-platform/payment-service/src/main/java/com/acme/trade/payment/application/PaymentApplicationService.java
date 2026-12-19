@@ -4,6 +4,7 @@ import com.acme.trade.payment.application.command.ClosePaymentCommand;
 import com.acme.trade.payment.application.command.CreatePaymentCommand;
 import com.acme.trade.payment.application.command.PayCommand;
 import com.acme.trade.payment.application.view.PayResultView;
+import com.acme.trade.payment.application.view.PageView;
 import com.acme.trade.payment.application.view.PaymentStatusView;
 import com.acme.trade.payment.application.view.PaymentView;
 import com.acme.trade.payment.domain.model.ClientContext;
@@ -20,6 +21,7 @@ import com.acme.trade.payment.domain.port.OrderSnapshot;
 import com.acme.trade.payment.domain.port.PaymentAttemptRepository;
 import com.acme.trade.payment.domain.port.PaymentChannelPort;
 import com.acme.trade.payment.domain.port.PaymentOrderRepository;
+import com.acme.trade.payment.domain.port.PaymentOrderRepository.PaymentSearchFilter;
 import com.acme.trade.shared.context.AppContext;
 import com.acme.trade.shared.error.BusinessException;
 import com.acme.trade.shared.error.DuplicateResourceException;
@@ -158,6 +160,43 @@ public class PaymentApplicationService {
     @Transactional(readOnly = true)
     public PaymentView getPayment(AppContext context, String paymentNo) {
         return PaymentView.from(requirePayment(context, paymentNo));
+    }
+
+    /**
+     * 后台支付单分页查询。appId/tenantId 强制取上下文；page 从 0 开始，size 收敛到 [1,100]。
+     */
+    @Transactional(readOnly = true)
+    public PageView<PaymentView> searchPayments(AppContext context, int page, int size,
+                                                String paymentNo, String orderNo, String channelCode,
+                                                String status, Instant from, Instant to) {
+        int normalizedPage = Math.max(page, 0);
+        int normalizedSize = Math.min(Math.max(size, 1), 100);
+        PaymentSearchFilter filter = new PaymentSearchFilter(
+                context.appId(), context.tenantId(),
+                blankToNull(paymentNo), blankToNull(orderNo), blankToNull(channelCode),
+                parsePaymentStatus(status), from, to);
+        long total = paymentOrderRepository.countSearch(filter);
+        List<PaymentView> items = paymentOrderRepository
+                .search(filter, normalizedSize, (long) normalizedPage * normalizedSize)
+                .stream()
+                .map(PaymentView::from)
+                .toList();
+        return new PageView<>(items, normalizedPage, normalizedSize, total);
+    }
+
+    private PaymentStatus parsePaymentStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+        try {
+            return PaymentStatus.valueOf(status.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "非法支付状态: " + status);
+        }
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Transactional(readOnly = true)

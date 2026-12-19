@@ -35,6 +35,17 @@ ROUTES = [
     ("/api/v1/orders", "order"),
     ("/api/v1/payments", "payment"),
     ("/api/v1/refunds", "payment"),
+    ("/api/v1/reconciliation", "payment"),
+    ("/api/v1/channel-callbacks", "payment"),
+    ("/api/v1/categories", "product"),
+    ("/api/v1/attributes", "product"),
+    ("/api/v1/products", "product"),
+    ("/api/v1/skus", "product"),
+    ("/api/v1/price-lists", "product"),
+    ("/api/v1/price-rules", "product"),
+    ("/api/v1/prices", "product"),
+    ("/api/v1/product-grants", "product"),
+    ("/api/v1/channel", "product"),
 ]
 
 ALIASES = {
@@ -185,10 +196,12 @@ async def proxy(full_path: str, request: Request):
     headers = {k: v for k, v in request.headers.items() if k.lower() not in blocked}
     headers["x-trace-id"] = _trace(request)
 
-    # 公共交易服务（订单中心/支付中心）信任网关注入的应用上下文：
+    # 公共交易服务（订单中心/支付中心/商品中心）信任网关注入的应用上下文：
     # 从 EAP 访问令牌解析 app_id / tenant_id，注入 X-App-Id / X-Tenant-Id，
     # 下游 Java 服务不再接收客户端伪造的租户头（已在 blocked 中剔除）。
-    if service in ("order", "payment"):
+    # 渠道异步回调由支付宝/微信服务器发起，没有我方 JWT，需放行；下游回调 Controller 不依赖上下文头。
+    is_channel_callback = path.startswith("/api/v1/channel-callbacks/")
+    if service in ("order", "payment", "product") and not is_channel_callback:
         auth_header = request.headers.get("authorization", "")
         if not auth_header.lower().startswith("bearer "):
             return _error(request, 401, "AUTH_001", "缺少身份凭证")
