@@ -1,0 +1,44 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: app-service
+  datasource:
+    url: ${APP_DB_URL:jdbc:postgresql://localhost:5432/app_registry}
+    username: ${APP_DB_USER:app_registry}
+    password: ${APP_DB_PASSWORD:app_registry}
+    hikari:
+      maximum-pool-size: 5
+      pool-name: app-registry-pool
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+trade:
+  internal-secret: ${TRADE_INTERNAL_SECRET:dev-internal-secret-change-me}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    com.acme.trade: INFO

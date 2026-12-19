@@ -1,6 +1,8 @@
 package com.acme.trade.payment.domain.port;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 支付渠道适配端口。
@@ -27,6 +29,17 @@ public interface PaymentChannelPort {
      */
     default ChannelPayResult queryPayment(ChannelPayRequest request, Map<String, String> credentials) {
         return ChannelPayResult.unknown("渠道 " + channelCode() + " 未实现主动查询");
+    }
+
+    /**
+     * 拉取渠道账单。
+     *
+     * <p>默认返回 {@link Optional#empty()}，表示该渠道未提供账单下载能力；
+     * 实现方需返回归一化后的成功交易列表，账单未生成时抛出业务异常由调用方决定是否重试。</p>
+     */
+    default Optional<List<ChannelBillEntry>> fetchBill(ChannelBillQuery query,
+                                                       Map<String, String> credentials) {
+        return Optional.empty();
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.acme.trade.payment.application;
 
 import com.acme.trade.payment.domain.model.PaymentOrder;
+import com.acme.trade.payment.domain.model.PaymentStatus;
 import com.acme.trade.payment.domain.port.ChannelPayRequest;
 import com.acme.trade.payment.domain.port.ChannelPayResult;
 import com.acme.trade.payment.domain.port.MerchantRoute;
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
@@ -65,6 +67,8 @@ public class PaymentRecoveryService {
         this.staleAfterSeconds = staleAfterSeconds;
         this.batchSize = batchSize;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        // 每条支付单独立事务：对账触发补偿时不能与对账批次事务相互影响。
+        this.transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.channels = channelAdapters.stream()
                 .collect(Collectors.toUnmodifiableMap(PaymentChannelPort::channelCode, Function.identity()));
     }
@@ -83,8 +87,27 @@ public class PaymentRecoveryService {
         }
     }
 
-    void recoverOne(PaymentOrder payment, Instant now) {
-        PaymentChannelPort channel = channels.get(payment.channelCode());
+    /**
+     * 立即对指定支付单执行一次主动查询补偿（独立事务），供对账差异处理调用。
+     *
+     * @return 是否实际向渠道发起了查询
+     */
+    public boolean compensateNow(String appId, String tenantId, String paymentNo) {
+        Boolean executed = transactionTemplate.execute(status -> {
+            PaymentOrder payment = paymentOrderRepository.findByPaymentNo(appId, tenantId, paymentNo)
+                    .orElse(null);
+            if (payment == null
+                    || (payment.status() != PaymentStatus.PAYING
+                    && payment.status() != PaymentStatus.UNKNOWN)) {
+                return false;
+            }
+            recoverOne(payment, clock.instant());
+            return true;
+        });
+        return Boolean.TRUE.equals(executed);
+    }
+
+    void recoverOne(PaymentOrder payment, Instant now) {        PaymentChannelPort channel = channels.get(payment.channelCode());
         if (channel == null) {
             log.warn("支付单渠道未接入，无法主动补偿 paymentNo={} channel={}",
                     payment.paymentNo(), payment.channelCode());

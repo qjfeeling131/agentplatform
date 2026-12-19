@@ -44,6 +44,11 @@ public enum TradeErrorCode {
     REFUND_AMOUNT_EXCEEDED("T409301", "退款金额超过可退金额", 409, ErrorCategory.BUSINESS),
     REFUND_STATE_CONFLICT("T409302", "退款单当前状态不允许该操作", 409, ErrorCategory.BUSINESS),
 
+    // ===== 接入应用 =====
+    APP_NOT_FOUND("T404501", "接入应用不存在", 404, ErrorCategory.BUSINESS),
+    APP_EXISTS("T409501", "接入应用已存在", 409, ErrorCategory.BUSINESS),
+    APP_BINDING_NOT_FOUND("T404502", "应用与租户的绑定不存在", 404, ErrorCategory.BUSINESS),
+
     // ===== 商品中心 =====
     PRODUCT_NOT_FOUND("T404401", "商品不存在", 404, ErrorCategory.BUSINESS),
     CATEGORY_NOT_FOUND("T404402", "商品类目不存在", 404, ErrorCategory.BUSINESS),

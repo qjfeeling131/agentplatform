@@ -1,5 +1,7 @@
 package com.acme.trade.payment.infrastructure.channel;
 
+import com.acme.trade.payment.domain.port.ChannelBillEntry;
+import com.acme.trade.payment.domain.port.ChannelBillQuery;
 import com.acme.trade.payment.domain.port.ChannelNotification;
 import com.acme.trade.payment.domain.port.ChannelPayRequest;
 import com.acme.trade.payment.domain.port.ChannelPayResult;
@@ -7,6 +9,8 @@ import com.acme.trade.payment.domain.port.ChannelRefundRequest;
 import com.acme.trade.payment.domain.port.ChannelRefundResult;
 import com.acme.trade.payment.domain.port.ChannelResultStatus;
 import com.acme.trade.payment.domain.port.PaymentChannelPort;
+import com.acme.trade.payment.infrastructure.channel.alipay.AlipayBillDownloader;
+import com.acme.trade.payment.infrastructure.channel.alipay.AlipayBillParser;
 import com.acme.trade.payment.infrastructure.channel.alipay.AlipayGatewayOperations;
 import com.acme.trade.payment.infrastructure.channel.alipay.AlipaySettings;
 import com.acme.trade.shared.error.BusinessException;
@@ -29,7 +33,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 支付宝官方渠道适配器（当面付扫码支付）。
@@ -60,6 +66,7 @@ public class AlipayChannelAdapter implements PaymentChannelPort {
     private final ObjectMapper objectMapper;
     private final AlipayGatewayOperations gateway;
     private final AlipaySettings settings;
+    private final AlipayBillDownloader billDownloader = new AlipayBillDownloader();
 
     public AlipayChannelAdapter(ObjectMapper objectMapper,
                                 AlipayGatewayOperations gateway,
@@ -152,6 +159,33 @@ public class AlipayChannelAdapter implements PaymentChannelPort {
         } catch (AlipayGatewayOperations.GatewayException e) {
             log.warn("支付宝退款结果未知 refundNo={}: {}", request.refundNo(), e.getMessage());
             return ChannelRefundResult.unknown(e.getMessage());
+        }
+    }
+
+    @Override
+    public Optional<List<ChannelBillEntry>> fetchBill(ChannelBillQuery query,
+                                                      Map<String, String> credentials) {
+        if (query == null || isBlank(query.bizDate())) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "对账账期不能为空");
+        }
+        AlipayGatewayOperations.Credential credential = credential(credentials);
+        AlipayGatewayOperations.BillUrl billUrl;
+        try {
+            billUrl = gateway.billDownloadUrl(credential, query.bizDate().trim());
+        } catch (AlipayGatewayOperations.GatewayException e) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "支付宝账单地址查询失败: " + e.getMessage(), e);
+        }
+        if (!billUrl.success() || isBlank(billUrl.url())) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "支付宝账单尚未生成或无法下载: " + firstNonBlank(billUrl.message(), billUrl.code()));
+        }
+        byte[] billFile = billDownloader.download(billUrl.url());
+        try {
+            return Optional.of(AlipayBillParser.parseZip(billFile));
+        } catch (IllegalArgumentException e) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "支付宝账单解析失败: " + e.getMessage(), e);
         }
     }
 

@@ -26,6 +26,15 @@ public interface AlipayGatewayOperations {
                   long amountFen, String reason);
 
     /**
+     * 对账单下载地址查询（alipay.data.dataservice.bill.downloadurl.query）。
+     *
+     * <p>默认返回不支持，便于无账单能力的测试网关沿用最小实现。</p>
+     */
+    default BillUrl billDownloadUrl(Credential credential, String billDate) {
+        return new BillUrl(false, null, "NOT_SUPPORTED", "未实现对账单下载");
+    }
+
+    /**
      * 支付宝商户凭证。所有密钥均为 Base64 文本（PKCS8 应用私钥 / X509 支付宝公钥），
      * 不允许写入代码仓库；来源为加密的商户渠道绑定或环境变量。
      */
@@ -50,6 +59,12 @@ public interface AlipayGatewayOperations {
      * 退款结果。{@code fundChange=Y} 表示本次退款实际发生资金变动。
      */
     record Refund(boolean success, String tradeNo, String fundChange, String code, String message) {
+    }
+
+    /**
+     * 对账单下载结果。{@code url} 为带签名的临时下载地址，有效期由支付宝控制。
+     */
+    record BillUrl(boolean success, String url, String code, String message) {
     }
 
     /**

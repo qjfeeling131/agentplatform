@@ -3,8 +3,10 @@ WORKDIR /workspace
 
 COPY pom.xml .
 COPY trade-shared/pom.xml trade-shared/
+COPY app-service/pom.xml app-service/
 COPY order-service/pom.xml order-service/
 COPY payment-service/pom.xml payment-service/
+COPY product-service/pom.xml product-service/
 
 RUN mvn -B -ntp -pl order-service -am dependency:go-offline
 
