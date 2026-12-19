@@ -192,6 +192,10 @@ public class ProductApplicationService {
     @Transactional
     public ProductDetail updateProduct(AppContext ctx, String productId, ProductUpdate cmd) {
         Product existing = requireProduct(ctx, productId);
+        if (ProductStatus.PUBLISHED.name().equals(existing.status())) {
+            throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                    "已发布商品不能直接修改，请先下架或通过新版本重新审核");
+        }
         if (cmd == null) {
             throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "请求体不能为空");
         }
@@ -247,6 +251,11 @@ public class ProductApplicationService {
     public Sku updateSku(AppContext ctx, String skuId, SkuUpdate cmd) {
         Sku existing = productStore.findSku(skuId, ctx.appId(), ctx.tenantId())
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.SKU_NOT_FOUND));
+        Product parent = requireProduct(ctx, existing.productId());
+        if (ProductStatus.PUBLISHED.name().equals(parent.status())) {
+            throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                    "已发布商品的 SKU 不能直接修改，请先下架或通过新版本重新审核");
+        }
         if (cmd == null) {
             throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "请求体不能为空");
         }
@@ -291,9 +300,15 @@ public class ProductApplicationService {
                 "operator", operator == null ? "" : operator,
                 "comment", comment == null ? "" : comment));
 
-        grantStore.insertPublishRecord(new PublishRecord(
-                platform.newId("PUB"), ctx.appId(), ctx.tenantId(), productId, action,
-                current.name(), target.name(), null, newVersion, operator, comment, now));
+        List<String> channels = target == ProductStatus.PUBLISHED
+                ? publishChannels(command) : List.of();
+        if (channels.isEmpty()) {
+            recordPublish(ctx, productId, action, current, target, null, newVersion, operator, comment, now);
+        } else {
+            channels.forEach(channelCode ->
+                    recordPublish(ctx, productId, action, current, target, channelCode,
+                            newVersion, operator, comment, now));
+        }
 
         grantStore.insertAuditLog(new AuditLog(
                 platform.newId("AUD"), ctx.appId(), ctx.tenantId(), "PRODUCT", productId,
@@ -306,18 +321,19 @@ public class ProductApplicationService {
     }
 
     private void assertPublishReady(AppContext ctx, Product product) {
-        if (!requirePriceOnPublish) {
-            return;
-        }
+        // 类目与 SKU 是结构完整性要求，与“是否强制配价”开关无关，始终校验。
         if (isBlank(product.categoryId())
                 || catalogStore.findCategory(ctx.appId(), ctx.tenantId(), product.categoryId()).isEmpty()) {
-            throw new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
+            throw new BusinessException(TradeErrorCode.CATEGORY_NOT_FOUND,
                     "发布前必须挂载有效类目");
         }
         long activeSkus = productStore.countActiveSkus(product.productId(), ctx.appId(), ctx.tenantId());
         if (activeSkus <= 0) {
-            throw new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
+            throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
                     "发布前至少需要一个启用状态的 SKU");
+        }
+        if (!requirePriceOnPublish) {
+            return;
         }
         boolean hasPrice = pricingStore.existsValidSalePrice(
                 product.productId(), ctx.appId(), ctx.tenantId(), platform.now());
@@ -325,6 +341,25 @@ public class ProductApplicationService {
             throw new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
                     "发布前至少需要一条生效中的销售价格");
         }
+    }
+
+    private void recordPublish(AppContext ctx, String productId, String action, ProductStatus from,
+                               ProductStatus to, String channelCode, long productVersion,
+                               String operator, String comment, Instant now) {
+        grantStore.insertPublishRecord(new PublishRecord(
+                platform.newId("PUB"), ctx.appId(), ctx.tenantId(), productId, action,
+                from.name(), to.name(), channelCode, productVersion, operator, comment, now));
+    }
+
+    private static List<String> publishChannels(LifecycleCommand command) {
+        if (command == null || command.channelCodes() == null) {
+            return List.of();
+        }
+        return command.channelCodes().stream()
+                .filter(channel -> channel != null && !channel.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
     }
 
     private ProductStatus mapActionTarget(String action) {

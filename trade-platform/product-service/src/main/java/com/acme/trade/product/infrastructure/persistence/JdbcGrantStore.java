@@ -140,10 +140,11 @@ public class JdbcGrantStore implements GrantStore {
         Timestamp t = ts(now);
         args.add(t);
         args.add(t);
-        if (targetAppId != null && !targetAppId.isBlank()) {
-            sql.append(" AND (g.target_app_id = ? OR g.target_app_id IS NULL)");
-            args.add(targetAppId);
-        }
+        // 授权必须指向当前租户（或为渠道级通配授权），防止跨租户读到他人商品。
+        sql.append(" AND (g.target_tenant_id IS NULL OR g.target_tenant_id = ?)");
+        args.add(tenantId);
+        sql.append(" AND (g.target_app_id = ? OR g.target_app_id IS NULL)");
+        args.add(targetAppId == null || targetAppId.isBlank() ? appId : targetAppId);
         jdbc.query(sql.toString(), rs -> {
             String productId = rs.getString("product_id");
             merged.put(productId, new ChannelProduct(

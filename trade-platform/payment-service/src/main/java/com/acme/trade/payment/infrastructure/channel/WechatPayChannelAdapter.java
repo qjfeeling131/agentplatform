@@ -7,18 +7,18 @@ import com.acme.trade.payment.domain.port.ChannelRefundResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 微信支付适配器。
+ * 微信支付适配器（未接入真实渠道，因此不注册为 Spring Bean）。
  *
  * <p>当前为“接口桩”：仅生成预支付参数结构并返回 PENDING，等待渠道异步回调改变状态。
- * 真实接入需补充：统一下单 API 调用、平台证书验签、回调报文 AES-GCM 解密、退款 API 调用。</p>
+ * 真实接入需补充：统一下单 API 调用、平台证书验签、回调报文 AES-GCM 解密、退款 API 调用。
+ * 在完成真实接入前保持不注册，确保生产调用返回 {@code PAYMENT_CHANNEL_UNSUPPORTED}，
+ * 而不是拿到伪造的预支付凭证。</p>
  */
-@Component
 public class WechatPayChannelAdapter extends AbstractHmacChannelAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(WechatPayChannelAdapter.class);

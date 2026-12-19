@@ -249,8 +249,8 @@ class ProductCenterFlowTest {
         assertThat(body(publishBResp).path("bizCode").asText())
                 .isEqualTo("PRICE_RULE_CONFLICT");
 
-        // ---------- g. 未配价商品：可提交/审批，发布被 422 拦截且状态仍 APPROVED ----------
-        String product2Json = "{\"name\":\"未配价商品-" + SUF + "\"}";
+        // ---------- g. 发布前置校验：缺类目独立拦截，未配价仍 422 ----------
+        String product2Json = "{\"name\":\"缺类目商品-" + SUF + "\"}";
         ResponseEntity<String> product2Resp =
                 exchange("/api/v1/products", HttpMethod.POST, product2Json, "IDEM-P2-" + SUF);
         expectStatus(product2Resp, 201);
@@ -258,14 +258,35 @@ class ProductCenterFlowTest {
 
         expectStatus(post("/api/v1/products/" + productId2 + "/submit-review", "{}"), 200);
         expectStatus(post("/api/v1/products/" + productId2 + "/approve", "{}"), 200);
-        ResponseEntity<String> badPublish =
+        ResponseEntity<String> noCategoryPublish =
                 post("/api/v1/products/" + productId2 + "/publish", "{}");
-        expectStatus(badPublish, 422);
-        assertThat(body(badPublish).path("bizCode").asText()).isEqualTo("PRICE_NOT_CONFIGURED");
+        expectStatus(noCategoryPublish, 404);
+        assertThat(body(noCategoryPublish).path("bizCode").asText()).isEqualTo("CATEGORY_NOT_FOUND");
 
         ResponseEntity<String> product2After = get("/api/v1/products/" + productId2);
         expectStatus(product2After, 200);
         assertThat(body(product2After).path("status").asText()).isEqualTo("APPROVED");
+
+        // 有类目与启用 SKU 但未配价：发布被 422 拦截且状态仍 APPROVED。
+        String product3Json = "{"
+                + "\"name\":\"未配价商品-" + SUF + "\","
+                + "\"categoryId\":\"" + categoryId + "\","
+                + "\"skus\":[{\"skuCode\":\"SKU3-" + SUF + "\",\"skuName\":\"未配价SKU\"}]}";
+        ResponseEntity<String> product3Resp =
+                exchange("/api/v1/products", HttpMethod.POST, product3Json, "IDEM-P3-" + SUF);
+        expectStatus(product3Resp, 201);
+        String productId3 = body(product3Resp).path("productId").asText();
+
+        expectStatus(post("/api/v1/products/" + productId3 + "/submit-review", "{}"), 200);
+        expectStatus(post("/api/v1/products/" + productId3 + "/approve", "{}"), 200);
+        ResponseEntity<String> badPublish =
+                post("/api/v1/products/" + productId3 + "/publish", "{}");
+        expectStatus(badPublish, 422);
+        assertThat(body(badPublish).path("bizCode").asText()).isEqualTo("PRICE_NOT_CONFIGURED");
+
+        ResponseEntity<String> product3After = get("/api/v1/products/" + productId3);
+        expectStatus(product3After, 200);
+        assertThat(body(product3After).path("status").asText()).isEqualTo("APPROVED");
 
         // ---------- h. 主商品生命周期：提交 → 审批 → 发布 ----------
         expectStatus(post("/api/v1/products/" + productId + "/submit-review", "{}"), 200);
@@ -274,6 +295,17 @@ class ProductCenterFlowTest {
         ResponseEntity<String> publishedDetail = get("/api/v1/products/" + productId);
         expectStatus(publishedDetail, 200);
         assertThat(body(publishedDetail).path("status").asText()).isEqualTo("PUBLISHED");
+
+        // 已发布商品与 SKU 禁止直接修改，必须走新版本重新审核。
+        ResponseEntity<String> editPublished =
+                put("/api/v1/products/" + productId, "{\"name\":\"发布后改名\",\"version\":1}");
+        expectStatus(editPublished, 409);
+        assertThat(body(editPublished).path("bizCode").asText()).isEqualTo("PRODUCT_STATE_INVALID");
+
+        ResponseEntity<String> editPublishedSku =
+                put("/api/v1/skus/" + skuId, "{\"skuName\":\"发布后改SKU\",\"version\":1}");
+        expectStatus(editPublishedSku, 409);
+        assertThat(body(editPublishedSku).path("bizCode").asText()).isEqualTo("PRODUCT_STATE_INVALID");
 
         // ---------- i. 报价 qty=1：命中低价档（10000） ----------
         String quote1Json = "{"
@@ -345,6 +377,16 @@ class ProductCenterFlowTest {
         expectStatus(channelResp, 200);
         assertThat(body(channelResp).isArray()).isTrue();
         assertThat(containsProductId(body(channelResp), productId)).isTrue();
+
+        // ---------- l2. 撤权后同渠道不可再报价 ----------
+        ResponseEntity<String> revokeResp =
+                post("/api/v1/product-grants/" + grantId + "/revoke", "{}");
+        expectStatus(revokeResp, 200);
+
+        ResponseEntity<String> quoteAfterRevoke = post("/api/v1/prices/quote", quote1Json);
+        expectStatus(quoteAfterRevoke, 403);
+        assertThat(body(quoteAfterRevoke).path("bizCode").asText())
+                .isEqualTo("PRODUCT_NOT_AUTHORIZED");
 
         // ---------- m. 下架：UNPUBLISHED，渠道不可见；重复下架 409 ----------
         ResponseEntity<String> offResp = post("/api/v1/products/" + productId + "/off-shelf", "{}");

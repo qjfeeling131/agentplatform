@@ -33,6 +33,40 @@ services:
       timeout: 3s
       retries: 20
 
+  product-db:
+    image: postgres:16-alpine
+    container_name: product-center-db
+    environment:
+      POSTGRES_DB: product_center
+      POSTGRES_USER: product_center
+      POSTGRES_PASSWORD: product_center
+    ports:
+      - "5434:5432"
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U product_center -d product_center"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  product-service:
+    build:
+      context: .
+      dockerfile: product-service/Dockerfile
+    container_name: product-service
+    environment:
+      PRODUCT_DB_URL: jdbc:postgresql://product-db:5432/product_center
+      PRODUCT_DB_USER: product_center
+      PRODUCT_DB_PASSWORD: product_center
+      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
+      TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+    ports:
+      - "8083:8083"
+    depends_on:
+      product-db:
+        condition: service_healthy
+
   order-service:
     build:
       context: .
@@ -74,3 +108,4 @@ services:
 volumes:
   order-db-data:
   payment-db-data:
+  product-db-data:

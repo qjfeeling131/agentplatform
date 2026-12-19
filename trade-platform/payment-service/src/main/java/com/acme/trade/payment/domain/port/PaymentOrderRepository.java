@@ -36,6 +36,13 @@ public interface PaymentOrderRepository {
     Optional<PaymentOrder> findByPaymentNo(String appId, String tenantId, String paymentNo);
 
     /**
+     * 在事务内对支付单行加锁后读取，用于退款等需要串行化金额累加的场景。
+     *
+     * <p>必须在已开启的事务中调用；锁随事务提交或回滚释放。</p>
+     */
+    Optional<PaymentOrder> lockByPaymentNo(String appId, String tenantId, String paymentNo);
+
+    /**
      * 查询某订单下未关闭的支付单（首期同一订单仅允许一个有效支付单）。
      */
     List<PaymentOrder> findActiveByOrderNo(String appId, String tenantId, String orderNo);

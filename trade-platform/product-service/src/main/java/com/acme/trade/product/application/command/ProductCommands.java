@@ -81,7 +81,11 @@ public final class ProductCommands {
             Long version) {
     }
 
-    public record LifecycleCommand(String reason, String comment) {
+    /**
+     * 生命周期动作命令。{@code channelCodes} 仅对 publish 生效：
+     * 非空时按渠道各写一条发布记录，为空时写一条不区分渠道的发布记录。
+     */
+    public record LifecycleCommand(String reason, String comment, List<String> channelCodes) {
     }
 
     public record PriceListCreate(

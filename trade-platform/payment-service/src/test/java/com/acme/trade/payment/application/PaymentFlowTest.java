@@ -98,6 +98,16 @@ class PaymentFlowTest {
     }
 
     @Test
+    void createPaymentShouldRejectChangingChannelOfActivePayment() {
+        paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-PAY-CH-1");
+
+        assertThatThrownBy(() -> paymentService.createPayment(CONTEXT, createCommand("WECHAT_PAY"), "IDEM-PAY-CH-2"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.PAYMENT_STATE_CONFLICT);
+    }
+
+    @Test
     void mockChannelPaymentShouldSucceedSynchronously() {
         PaymentView created = paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-PAY-1");
         PayResultView result = paymentService.pay(CONTEXT, created.paymentNo(),
@@ -148,6 +158,36 @@ class PaymentFlowTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).errorCode())
                 .isEqualTo(TradeErrorCode.REFUND_AMOUNT_EXCEEDED);
+    }
+
+    @Test
+    void refundShouldRejectZeroAmount() {
+        PaymentView created = payMockPayment();
+
+        assertThatThrownBy(() -> refundService.createRefund(CONTEXT,
+                new CreateRefundCommand(created.paymentNo(), 0L, "零元退款"), "IDEM-REF-ZERO"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.REFUND_AMOUNT_EXCEEDED);
+    }
+
+    @Test
+    void unregisteredChannelShouldBeRejectedInsteadOfReturningFakeCredential() {
+        // 微信支付适配器在真实接入前不注册为 Bean，生产应直接返回渠道不支持。
+        PaymentApplicationService service = new PaymentApplicationService(paymentOrderRepository,
+                new InMemory.PaymentAttemptRepository(),
+                orderCenterWithStatus("CREATED"),
+                new InMemory.MerchantRouteResolver(),
+                new InMemory.IdempotencyStore(),
+                new OutboxEventAppender(outboxStore, new JacksonDomainEventSerializer(
+                        new ObjectMapper().registerModule(new JavaTimeModule()))),
+                new TimeBasedIdGenerator(), CLOCK,
+                List.of(new MockChannelAdapter(new ObjectMapper())));
+
+        assertThatThrownBy(() -> service.createPayment(CONTEXT, createCommand("WECHAT_PAY"), "IDEM-WX-1"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.PAYMENT_CHANNEL_UNSUPPORTED);
     }
 
     @Test
