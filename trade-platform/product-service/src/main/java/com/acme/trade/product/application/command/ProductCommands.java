@@ -81,7 +81,11 @@ public final class ProductCommands {
             Long version) {
     }
 
-    public record LifecycleCommand(String reason, String comment) {
+    /**
+     * 生命周期命令。channelCodes 仅在 publish 时生效；为空表示商品级发布。
+     * off-shelf 始终下架该商品的全部有效渠道，避免残留孤立渠道状态。
+     */
+    public record LifecycleCommand(String reason, String comment, List<String> channelCodes) {
     }
 
     public record PriceListCreate(

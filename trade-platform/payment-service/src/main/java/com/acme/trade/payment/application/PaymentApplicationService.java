@@ -117,9 +117,11 @@ public class PaymentApplicationService {
         List<PaymentOrder> active = paymentOrderRepository.findActiveByOrderNo(
                 context.appId(), context.tenantId(), command.orderNo());
         if (!active.isEmpty()) {
-            log.info("订单已存在有效支付单，直接返回 orderNo={} paymentNo={}",
-                    command.orderNo(), active.get(0).paymentNo());
-            return PaymentView.from(active.get(0));
+            PaymentOrder activePayment = active.get(0);
+            requireSameChannel(activePayment, command.channelCode());
+            log.info("订单已存在同渠道有效支付单，直接返回 orderNo={} paymentNo={}",
+                    command.orderNo(), activePayment.paymentNo());
+            return PaymentView.from(activePayment);
         }
 
         OrderSnapshot order = orderCenterPort.fetchOrder(context.appId(), context.tenantId(), command.orderNo());
@@ -146,7 +148,10 @@ public class PaymentApplicationService {
         } catch (DuplicateResourceException e) {
             log.warn("并发创建支付单冲突，返回已存在支付单 orderNo={}", command.orderNo());
             return paymentOrderRepository.findActiveByOrderNo(context.appId(), context.tenantId(), command.orderNo())
-                    .stream().findFirst().map(PaymentView::from)
+                    .stream().findFirst().map(concurrentPayment -> {
+                        requireSameChannel(concurrentPayment, command.channelCode());
+                        return PaymentView.from(concurrentPayment);
+                    })
                     .orElseThrow(() -> new SystemException(TradeErrorCode.SYSTEM_ERROR, "并发创建支付单失败", e));
         }
 
@@ -309,6 +314,13 @@ public class PaymentApplicationService {
     PaymentOrder requirePayment(AppContext context, String paymentNo) {
         return paymentOrderRepository.findByPaymentNo(context.appId(), context.tenantId(), paymentNo)
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.PAYMENT_NOT_FOUND, "支付单不存在: " + paymentNo));
+    }
+
+    private void requireSameChannel(PaymentOrder existing, String requestedChannel) {
+        if (!existing.channelCode().equals(requestedChannel)) {
+            throw new BusinessException(TradeErrorCode.PAYMENT_STATE_CONFLICT,
+                    "订单已存在渠道为 " + existing.channelCode() + " 的有效支付单: " + existing.paymentNo());
+        }
     }
 
     PaymentChannelPort requireChannel(String channelCode) {

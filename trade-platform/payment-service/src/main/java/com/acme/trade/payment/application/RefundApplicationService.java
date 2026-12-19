@@ -86,6 +86,9 @@ public class RefundApplicationService {
 
     @Transactional
     public RefundView createRefund(AppContext context, CreateRefundCommand command, String idempotencyKey) {
+        if (command.refundAmount() <= 0) {
+            throw new BusinessException(TradeErrorCode.REFUND_AMOUNT_EXCEEDED, "退款金额必须大于0");
+        }
         Instant now = clock.instant();
         String requestHash = requestHash(command);
 
@@ -101,7 +104,7 @@ public class RefundApplicationService {
         }
 
         PaymentOrder payment = paymentOrderRepository
-                .findByPaymentNo(context.appId(), context.tenantId(), command.paymentNo())
+                .lockByPaymentNo(context.appId(), context.tenantId(), command.paymentNo())
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.PAYMENT_NOT_FOUND,
                         "支付单不存在: " + command.paymentNo()));
 

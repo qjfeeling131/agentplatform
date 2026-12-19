@@ -57,6 +57,12 @@ class PaymentFlowTest {
         var refunds = new InMemory.RefundOrderRepository();
         List<PaymentChannelPort> channels = List.of(
                 new MockChannelAdapter(mapper),
+                new MockChannelAdapter(mapper) {
+                    @Override
+                    public String channelCode() {
+                        return "ALIPAY";
+                    }
+                },
                 new WechatPayChannelAdapter(mapper));
         var orderCenter = new InMemory.StubOrderCenter(new OrderSnapshot(
                 ORDER_NO, "APP1", "T1", "CNY", 10_000L, 0L, 0L, "CREATED",
@@ -110,13 +116,14 @@ class PaymentFlowTest {
     }
 
     @Test
-    void asyncChannelPaymentShouldStayPayingUntilCallback() {
+    void wechatStubShouldReturnChannelUnsupported() {
         PaymentView created = paymentService.createPayment(CONTEXT, createCommand("WECHAT_PAY"), "IDEM-PAY-3");
         PayResultView result = paymentService.pay(CONTEXT, created.paymentNo(),
                 new PayCommand("JSAPI", "WECHAT_MINI_PROGRAM", "OPENID", null));
 
-        assertThat(result.paymentStatus()).isEqualTo("PAYING");
-        assertThat(result.credentialPayload()).contains("prepayId");
+        assertThat(result.paymentStatus()).isEqualTo("FAILED");
+        assertThat(result.errorCode()).isEqualTo("PAYMENT_CHANNEL_UNSUPPORTED");
+        assertThat(result.credentialPayload()).isNull();
         assertThat(outboxStore.eventTypes()).doesNotContain("payment.succeeded");
     }
 
@@ -148,6 +155,31 @@ class PaymentFlowTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).errorCode())
                 .isEqualTo(TradeErrorCode.REFUND_AMOUNT_EXCEEDED);
+    }
+
+    @Test
+    void refundShouldRejectZeroAmountBeforeCallingChannel() {
+        PaymentView created = payMockPayment();
+
+        assertThatThrownBy(() -> refundService.createRefund(CONTEXT,
+                new CreateRefundCommand(created.paymentNo(), 0L, "零元退款"), "IDEM-REF-ZERO"))
+                .isInstanceOf(BusinessException.class)
+                .hasMessage("退款金额必须大于0")
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.REFUND_AMOUNT_EXCEEDED);
+    }
+
+    @Test
+    void createPaymentShouldRejectDifferentChannelForExistingOrder() {
+        PaymentView created = paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-PAY-CHANNEL-1");
+
+        assertThatThrownBy(() -> paymentService.createPayment(
+                CONTEXT, createCommand("ALIPAY"), "IDEM-PAY-CHANNEL-2"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.PAYMENT_STATE_CONFLICT);
+        assertThat(paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-PAY-CHANNEL-3")
+                .paymentNo()).isEqualTo(created.paymentNo());
     }
 
     @Test

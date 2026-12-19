@@ -9,6 +9,8 @@ import com.acme.trade.product.application.command.ProductCommands.RuleTierInput;
 import com.acme.trade.product.application.command.ProductCommands.RuleUpdate;
 import com.acme.trade.product.application.support.ProductPlatform;
 import com.acme.trade.product.application.view.ProductViews.RuleValidationView;
+import com.acme.trade.product.domain.model.ProductModels.Grant;
+import com.acme.trade.product.domain.model.ProductModels.Product;
 import com.acme.trade.product.domain.model.ProductModels.PriceList;
 import com.acme.trade.product.domain.model.ProductModels.PriceQuote;
 import com.acme.trade.product.domain.model.ProductModels.PriceRule;
@@ -17,6 +19,7 @@ import com.acme.trade.product.domain.model.ProductModels.QuoteLine;
 import com.acme.trade.product.domain.model.ProductModels.RuleTier;
 import com.acme.trade.product.domain.model.ProductModels.RuleVersion;
 import com.acme.trade.product.domain.model.ProductModels.Sku;
+import com.acme.trade.product.domain.port.ProductStores.GrantStore;
 import com.acme.trade.product.domain.port.ProductStores.PricingStore;
 import com.acme.trade.product.domain.port.ProductStores.ProductStore;
 import com.acme.trade.product.domain.port.ProductStores.QuoteStore;
@@ -50,17 +53,20 @@ public class PricingApplicationService {
     private final PricingStore pricingStore;
     private final ProductStore productStore;
     private final QuoteStore quoteStore;
+    private final GrantStore grantStore;
     private final ProductPlatform platform;
     private final long quoteTtlSeconds;
 
     public PricingApplicationService(PricingStore pricingStore,
                                      ProductStore productStore,
                                      QuoteStore quoteStore,
+                                     GrantStore grantStore,
                                      ProductPlatform platform,
                                      @Value("${product.quote.ttl-seconds:900}") long quoteTtlSeconds) {
         this.pricingStore = pricingStore;
         this.productStore = productStore;
         this.quoteStore = quoteStore;
+        this.grantStore = grantStore;
         this.platform = platform;
         this.quoteTtlSeconds = quoteTtlSeconds;
     }
@@ -291,6 +297,9 @@ public class PricingApplicationService {
 
         List<PricingEngine.LineInput> lineInputs = new ArrayList<>();
         Map<String, Sku> skuCache = new LinkedHashMap<>();
+        Map<String, Product> productCache = new LinkedHashMap<>();
+        java.util.Set<String> checkedProducts = new java.util.LinkedHashSet<>();
+        String quoteCurrency = null;
         for (QuoteItemInput item : req.items()) {
             if (item == null || isBlank(item.skuId()) || item.quantity() == null || item.quantity() <= 0) {
                 throw new BusinessException(TradeErrorCode.VALIDATION_ERROR,
@@ -299,11 +308,42 @@ public class PricingApplicationService {
             Sku sku = productStore.findSku(item.skuId(), ctx.appId(), ctx.tenantId())
                     .orElseThrow(() -> new BusinessException(TradeErrorCode.SKU_NOT_FOUND,
                             "SKU 不存在: " + item.skuId()));
+            if (!"ACTIVE".equals(sku.status())) {
+                throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                        "SKU 已停用，不能报价: " + sku.skuCode());
+            }
+            Product product = productCache.computeIfAbsent(sku.productId(), productId ->
+                    productStore.findProduct(productId, ctx.appId(), ctx.tenantId())
+                            .orElseThrow(() -> new BusinessException(TradeErrorCode.PRODUCT_NOT_FOUND,
+                                    "商品不存在: " + productId)));
+            if (!"PUBLISHED".equals(product.status())) {
+                throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                        "商品未发布，不能报价: " + product.productNo());
+            }
+            // 自有商品默认可售；已有授权但全部撤销或过期后禁止报价。
+            if (!isBlank(channelCode) && checkedProducts.add(sku.productId())) {
+                List<Grant> grants = grantStore.listGrants(ctx.appId(), ctx.tenantId(),
+                        channelCode, null, sku.productId(), null);
+                boolean noActiveGrant = !grants.isEmpty() && grants.stream().noneMatch(grant ->
+                        "ACTIVE".equals(grant.status())
+                                && (grant.validFrom() == null || !grant.validFrom().isAfter(now))
+                                && (grant.validTo() == null || grant.validTo().isAfter(now)));
+                if (noActiveGrant) {
+                    throw new BusinessException(TradeErrorCode.PRODUCT_NOT_AUTHORIZED,
+                            "商品在该渠道的授权已失效: " + product.productNo());
+                }
+            }
             skuCache.put(sku.skuId(), sku);
             ProductPrice price = pricingStore.findEffectivePriceForSku(
                     ctx.appId(), ctx.tenantId(), sku.skuId(), priceListCode, now)
                     .orElseThrow(() -> new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
                             "SKU 暂无生效价格: " + sku.skuCode()));
+            if (quoteCurrency == null) {
+                quoteCurrency = price.currency();
+            } else if (price.currency() != null && !price.currency().equals(quoteCurrency)) {
+                throw new BusinessException(TradeErrorCode.VALIDATION_ERROR,
+                        "同一报价不支持多币种: " + quoteCurrency + " / " + price.currency());
+            }
             lineInputs.add(new PricingEngine.LineInput(
                     sku.skuId(), sku.productId(), null, item.quantity(), price.unitPrice()));
         }
@@ -357,7 +397,8 @@ public class PricingApplicationService {
 
         PriceQuote quote = new PriceQuote(
                 quoteId, ctx.appId(), ctx.tenantId(), channelCode, priceListCode, userSegment,
-                "CNY", result.totalAmount(), result.discountAmount(), result.payableAmount(),
+                quoteCurrency == null ? "CNY" : quoteCurrency,
+                result.totalAmount(), result.discountAmount(), result.payableAmount(),
                 appliedRules, expiresAt, now, 0L, quoteLines);
         quoteStore.insertQuote(quote);
 

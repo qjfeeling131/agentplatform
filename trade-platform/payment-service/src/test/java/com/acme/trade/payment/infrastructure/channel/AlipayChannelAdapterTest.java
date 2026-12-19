@@ -1,6 +1,7 @@
 package com.acme.trade.payment.infrastructure.channel;
 
 import com.acme.trade.payment.domain.model.ClientContext;
+import com.acme.trade.payment.domain.port.ChannelBillEntry;
 import com.acme.trade.payment.domain.port.ChannelNotification;
 import com.acme.trade.payment.domain.port.ChannelPayRequest;
 import com.acme.trade.payment.domain.port.ChannelPayResult;
@@ -18,11 +19,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -135,6 +143,44 @@ class AlipayChannelAdapterTest {
         assertEquals("REF20261218001", gateway.lastOutRequestNo);
         assertEquals("PAY20261218001", gateway.lastOutTradeNo);
         assertEquals(5000L, gateway.lastRefundAmountFen);
+    }
+
+    @Test
+    void parsesUtf8BillByHeadersAndSkipsRefundAndSummaryRows() {
+        String csv = "支付宝交易明细\r\n"
+                + "业务类型,订单金额（元）,支付宝交易号,商户订单号,商品名称\r\n"
+                + "交易,12.34,ALI-UTF8,\"PAY,WITH,COMMA\",测试商品\r\n"
+                + "退款,12.34,ALI-REFUND,PAY-REFUND,测试商品\r\n"
+                + "#汇总,12.34,,,\r\n";
+
+        List<ChannelBillEntry> entries = AlipayChannelAdapter.parseBill(csv.getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(1, entries.size());
+        assertEquals(new ChannelBillEntry("PAY,WITH,COMMA", "ALI-UTF8", 1234L), entries.get(0));
+    }
+
+    @Test
+    void parsesGbkZipBill() throws Exception {
+        String csv = "商户订单号,支付宝交易号,订单金额,业务类型\n"
+                + "PAY-GBK,ALI-GBK,98.76,交易\n";
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("trade.csv"));
+            zip.write(csv.getBytes(Charset.forName("GBK")));
+            zip.closeEntry();
+        }
+
+        List<ChannelBillEntry> entries = AlipayChannelAdapter.parseBill(bytes.toByteArray());
+
+        assertEquals(List.of(new ChannelBillEntry("PAY-GBK", "ALI-GBK", 9876L)), entries);
+    }
+
+    @Test
+    void billGatewayFailureIsDependencyUnavailable() {
+        SystemException ex = assertThrows(SystemException.class,
+                () -> adapter.fetchBill(merchantCredentials(), LocalDate.parse("2026-12-18")));
+
+        assertEquals(TradeErrorCode.DEPENDENCY_UNAVAILABLE, ex.errorCode());
     }
 
     @Test

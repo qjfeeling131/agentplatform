@@ -3,12 +3,15 @@ package com.acme.trade.payment.infrastructure.channel.alipay;
 import com.alipay.api.AlipayApiException;
 import com.alipay.api.AlipayClient;
 import com.alipay.api.DefaultAlipayClient;
+import com.alipay.api.request.AlipayDataDataserviceBillDownloadurlQueryRequest;
 import com.alipay.api.request.AlipayTradePrecreateRequest;
 import com.alipay.api.request.AlipayTradeQueryRequest;
 import com.alipay.api.request.AlipayTradeRefundRequest;
+import com.alipay.api.response.AlipayDataDataserviceBillDownloadurlQueryResponse;
 import com.alipay.api.response.AlipayTradePrecreateResponse;
 import com.alipay.api.response.AlipayTradeQueryResponse;
 import com.alipay.api.response.AlipayTradeRefundResponse;
+import com.alipay.api.domain.AlipayDataDataserviceBillDownloadurlQueryModel;
 import com.alipay.api.domain.AlipayTradePrecreateModel;
 import com.alipay.api.domain.AlipayTradeQueryModel;
 import com.alipay.api.domain.AlipayTradeRefundModel;
@@ -97,6 +100,28 @@ public class OfficialAlipayGatewayOperations implements AlipayGatewayOperations 
         } catch (AlipayApiException e) {
             throw new GatewayException("支付宝退款调用失败 outTradeNo=" + outTradeNo
                     + " outRequestNo=" + outRequestNo + " : " + e.getErrMsg(), e);
+        }
+    }
+
+    @Override
+    public BillUrl billDownloadUrl(Credential credential, String billDate) {
+        AlipayDataDataserviceBillDownloadurlQueryRequest request =
+                new AlipayDataDataserviceBillDownloadurlQueryRequest();
+        AlipayDataDataserviceBillDownloadurlQueryModel model =
+                new AlipayDataDataserviceBillDownloadurlQueryModel();
+        model.setBillType("trade");
+        model.setBillDate(billDate);
+        request.setBizModel(model);
+        try {
+            AlipayDataDataserviceBillDownloadurlQueryResponse response = client(credential).execute(request);
+            if (!response.isSuccess() || !hasText(response.getBillDownloadUrl())) {
+                throw new GatewayException("支付宝账单下载地址查询失败 billDate=" + billDate
+                        + " code=" + response.getCode() + " message="
+                        + firstText(response.getSubMsg(), response.getMsg()));
+            }
+            return new BillUrl(response.getBillDownloadUrl());
+        } catch (AlipayApiException e) {
+            throw new GatewayException("支付宝账单下载地址查询失败 billDate=" + billDate + " : " + e.getErrMsg(), e);
         }
     }
 

@@ -5,6 +5,8 @@ import com.acme.trade.payment.application.view.ReconciliationBatchDetailView;
 import com.acme.trade.payment.application.view.ReconciliationBatchView;
 import com.acme.trade.payment.application.view.ReconciliationDetailView;
 import com.acme.trade.payment.domain.model.PaymentOrder;
+import com.acme.trade.payment.domain.port.ChannelBillEntry;
+import com.acme.trade.payment.domain.port.ChannelBillProvider;
 import com.acme.trade.payment.domain.port.PaymentOrderRepository;
 import com.acme.trade.payment.domain.port.ReconciliationRepository;
 import com.acme.trade.payment.domain.port.ReconciliationRepository.BatchRow;
@@ -15,6 +17,7 @@ import com.acme.trade.shared.error.TradeErrorCode;
 import com.acme.trade.shared.id.IdGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +25,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * 支付对账用例。
@@ -41,15 +47,30 @@ public class ReconciliationApplicationService {
     private final ReconciliationRepository reconciliationRepository;
     private final IdGenerator idGenerator;
     private final Clock clock;
+    private final ChannelBillProvider channelBillProvider;
+    private final PaymentRecoveryService paymentRecoveryService;
 
+    @Autowired
     public ReconciliationApplicationService(PaymentOrderRepository paymentOrderRepository,
                                             ReconciliationRepository reconciliationRepository,
                                             IdGenerator idGenerator,
-                                            Clock clock) {
+                                            Clock clock,
+                                            ChannelBillProvider channelBillProvider,
+                                            PaymentRecoveryService paymentRecoveryService) {
         this.paymentOrderRepository = paymentOrderRepository;
         this.reconciliationRepository = reconciliationRepository;
         this.idGenerator = idGenerator;
         this.clock = clock;
+        this.channelBillProvider = channelBillProvider;
+        this.paymentRecoveryService = paymentRecoveryService;
+    }
+
+    ReconciliationApplicationService(PaymentOrderRepository paymentOrderRepository,
+                                     ReconciliationRepository reconciliationRepository,
+                                     IdGenerator idGenerator,
+                                     Clock clock) {
+        this(paymentOrderRepository, reconciliationRepository, idGenerator, clock,
+                (context, channelCode, bizDate) -> Optional.empty(), null);
     }
 
     @Transactional
@@ -70,26 +91,85 @@ public class ReconciliationApplicationService {
 
         List<PaymentOrder> payments = paymentOrderRepository.listSucceededBetween(
                 context.appId(), context.tenantId(), from, to, channelCode);
-
-        int matched = 0;
-        for (PaymentOrder payment : payments) {
-            reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
-                    payment.amount().amount(), payment.amount().amount(), "MATCHED", "本地流水核对");
-            matched++;
-        }
-
-        // 账期内未成功且未关闭的支付单属于待核查差异：渠道可能已扣款但本地未确认，
-        // 不能简单当作无差异，必须挂账等待渠道账单或人工核对。
         List<PaymentOrder> unresolved = paymentOrderRepository.listUnresolvedBetween(
                 context.appId(), context.tenantId(), from, to, channelCode);
+        Optional<List<ChannelBillEntry>> channelBill = channelBillProvider.fetchBill(context, channelCode, date);
+
+        int matched = 0;
         int mismatched = 0;
-        for (PaymentOrder payment : unresolved) {
-            reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
-                    payment.amount().amount(), 0L, "UNRESOLVED",
-                    "本地状态 " + payment.status() + "，待渠道账单核对");
-            mismatched++;
+        int total = 0;
+        if (channelBill.isEmpty()) {
+            for (PaymentOrder payment : payments) {
+                reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                        payment.amount().amount(), payment.amount().amount(), "MATCHED", "本地流水核对");
+                matched++;
+                total++;
+            }
+            for (PaymentOrder payment : unresolved) {
+                reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                        payment.amount().amount(), 0L, "UNRESOLVED",
+                        "本地状态 " + payment.status() + "，待渠道账单核对");
+                mismatched++;
+                total++;
+            }
+        } else {
+            Map<String, ChannelBillEntry> remainingEntries = new LinkedHashMap<>();
+            for (ChannelBillEntry entry : channelBill.get()) {
+                remainingEntries.put(entry.paymentNo(), entry);
+            }
+
+            for (PaymentOrder payment : payments) {
+                ChannelBillEntry entry = remainingEntries.remove(payment.paymentNo());
+                long localAmount = payment.amount().amount();
+                if (entry == null) {
+                    reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                            localAmount, 0L, "MISSING_IN_CHANNEL", "本地支付成功，渠道账单无交易");
+                    mismatched++;
+                } else if (entry.amountFen() != localAmount) {
+                    reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                            localAmount, entry.amountFen(), "AMOUNT_MISMATCH", "本地与渠道账单金额不一致");
+                    mismatched++;
+                } else {
+                    reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                            localAmount, entry.amountFen(), "MATCHED", "渠道账单与本地流水一致");
+                    matched++;
+                }
+                total++;
+            }
+
+            for (PaymentOrder payment : unresolved) {
+                ChannelBillEntry entry = remainingEntries.remove(payment.paymentNo());
+                if (entry == null) {
+                    reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                            payment.amount().amount(), 0L, "UNRESOLVED",
+                            "本地状态 " + payment.status() + "，渠道账单无交易，待核查");
+                } else {
+                    reconciliationRepository.insertDetail(batchNo, payment.paymentNo(),
+                            payment.amount().amount(), entry.amountFen(), "CHANNEL_CONFIRMED",
+                            "渠道账单成功，本地状态 " + payment.status() + "，已触发主动补偿");
+                    paymentRecoveryService.compensateNow(
+                            context.appId(), context.tenantId(), payment.paymentNo());
+                }
+                mismatched++;
+                total++;
+            }
+
+            for (ChannelBillEntry entry : remainingEntries.values()) {
+                Optional<PaymentOrder> local = paymentOrderRepository.findByPaymentNo(
+                        context.appId(), context.tenantId(), entry.paymentNo());
+                if (local.isEmpty()) {
+                    reconciliationRepository.insertDetail(batchNo, entry.paymentNo(),
+                            0L, entry.amountFen(), "MISSING_LOCAL",
+                            "渠道账单存在，本地无支付单，渠道交易号 " + entry.channelTradeNo());
+                } else {
+                    reconciliationRepository.insertDetail(batchNo, entry.paymentNo(),
+                            local.get().amount().amount(), entry.amountFen(), "UNRESOLVED",
+                            "渠道账单存在，本地状态 " + local.get().status() + "，待核查");
+                }
+                mismatched++;
+                total++;
+            }
         }
-        int total = matched + mismatched;
         reconciliationRepository.finishBatch(batchNo, total, matched, mismatched, now);
 
         log.info("对账批次处理完成 batchNo={} bizDate={} channel={} total={} matched={} mismatched={}",

@@ -99,6 +99,8 @@ class PaymentRecoveryServiceTest {
     private static final PlatformTransactionManager NOOP_TX = new PlatformTransactionManager() {
         @Override
         public TransactionStatus getTransaction(TransactionDefinition definition) {
+            assertThat(definition.getPropagationBehavior())
+                    .isEqualTo(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
             return new SimpleTransactionStatus();
         }
 

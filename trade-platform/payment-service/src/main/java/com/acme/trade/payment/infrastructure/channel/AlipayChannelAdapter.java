@@ -1,5 +1,6 @@
 package com.acme.trade.payment.infrastructure.channel;
 
+import com.acme.trade.payment.domain.port.ChannelBillEntry;
 import com.acme.trade.payment.domain.port.ChannelNotification;
 import com.acme.trade.payment.domain.port.ChannelPayRequest;
 import com.acme.trade.payment.domain.port.ChannelPayResult;
@@ -19,17 +20,36 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 /**
  * 支付宝官方渠道适配器（当面付扫码支付）。
@@ -60,18 +80,62 @@ public class AlipayChannelAdapter implements PaymentChannelPort {
     private final ObjectMapper objectMapper;
     private final AlipayGatewayOperations gateway;
     private final AlipaySettings settings;
+    private final HttpClient httpClient;
 
+    @Autowired
     public AlipayChannelAdapter(ObjectMapper objectMapper,
                                 AlipayGatewayOperations gateway,
                                 AlipaySettings settings) {
+        this(objectMapper, gateway, settings, HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build());
+    }
+
+    public AlipayChannelAdapter(ObjectMapper objectMapper,
+                                AlipayGatewayOperations gateway,
+                                AlipaySettings settings,
+                                HttpClient httpClient) {
         this.objectMapper = objectMapper;
         this.gateway = gateway;
         this.settings = settings;
+        this.httpClient = httpClient;
     }
 
     @Override
     public String channelCode() {
         return CHANNEL_CODE;
+    }
+
+    @Override
+    public Optional<List<ChannelBillEntry>> fetchBill(Map<String, String> credentials, LocalDate billDate) {
+        AlipayGatewayOperations.Credential credential = credential(credentials);
+        try {
+            AlipayGatewayOperations.BillUrl billUrl = gateway.billDownloadUrl(credential, billDate.toString());
+            if (billUrl == null || isBlank(billUrl.url())) {
+                throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "支付宝未返回账单下载地址 billDate=" + billDate);
+            }
+            HttpRequest request = HttpRequest.newBuilder(URI.create(billUrl.url().trim()))
+                    .timeout(Duration.ofSeconds(30))
+                    .GET()
+                    .build();
+            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "支付宝账单下载失败 billDate=" + billDate + " httpStatus=" + response.statusCode());
+            }
+            return Optional.of(parseBill(response.body()));
+        } catch (SystemException e) {
+            throw e;
+        } catch (AlipayGatewayOperations.GatewayException | IOException | IllegalArgumentException e) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "支付宝账单下载失败 billDate=" + billDate + ": " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "支付宝账单下载被中断 billDate=" + billDate, e);
+        }
     }
 
     @Override
@@ -288,6 +352,174 @@ public class AlipayChannelAdapter implements PaymentChannelPort {
                 .setScale(2, RoundingMode.HALF_UP)
                 .movePointRight(2)
                 .longValueExact();
+    }
+
+    static List<ChannelBillEntry> parseBill(byte[] payload) {
+        if (payload == null || payload.length == 0) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE, "支付宝账单内容为空");
+        }
+        try {
+            if (isZip(payload)) {
+                List<ChannelBillEntry> entries = new ArrayList<>();
+                boolean billFound = false;
+                try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(payload))) {
+                    ZipEntry entry;
+                    while ((entry = zip.getNextEntry()) != null) {
+                        if (entry.isDirectory()) {
+                            continue;
+                        }
+                        String text = decodeBill(zip.readAllBytes());
+                        if (text.contains("商户订单号") && text.contains("支付宝交易号")
+                                && text.contains("订单金额") && text.contains("业务类型")) {
+                            entries.addAll(parseBillCsv(text));
+                            billFound = true;
+                        }
+                    }
+                }
+                if (!billFound) {
+                    throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                            "支付宝账单 ZIP 中未找到交易明细表头");
+                }
+                return List.copyOf(entries);
+            }
+            return parseBillCsv(decodeBill(payload));
+        } catch (SystemException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "支付宝账单解析失败: " + e.getMessage(), e);
+        }
+    }
+
+    private static boolean isZip(byte[] payload) {
+        return payload.length >= 4 && payload[0] == 'P' && payload[1] == 'K'
+                && ((payload[2] == 3 && payload[3] == 4)
+                || (payload[2] == 5 && payload[3] == 6)
+                || (payload[2] == 7 && payload[3] == 8));
+    }
+
+    private static String decodeBill(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            return new String(bytes, Charset.forName("GBK"));
+        }
+    }
+
+    private static List<ChannelBillEntry> parseBillCsv(String text) {
+        List<List<String>> rows = parseCsvRows(text);
+        int headerRow = -1;
+        int paymentNoColumn = -1;
+        int channelTradeNoColumn = -1;
+        int amountColumn = -1;
+        int businessTypeColumn = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            List<String> row = rows.get(i);
+            int payment = headerColumn(row, "商户订单号");
+            int trade = headerColumn(row, "支付宝交易号");
+            int amount = headerColumn(row, "订单金额");
+            int business = headerColumn(row, "业务类型");
+            if (payment >= 0 && trade >= 0 && amount >= 0 && business >= 0) {
+                headerRow = i;
+                paymentNoColumn = payment;
+                channelTradeNoColumn = trade;
+                amountColumn = amount;
+                businessTypeColumn = business;
+                break;
+            }
+        }
+        if (headerRow < 0) {
+            throw new SystemException(TradeErrorCode.DEPENDENCY_UNAVAILABLE, "支付宝账单缺少交易明细表头");
+        }
+
+        List<ChannelBillEntry> entries = new ArrayList<>();
+        int requiredColumns = Math.max(Math.max(paymentNoColumn, channelTradeNoColumn),
+                Math.max(amountColumn, businessTypeColumn));
+        for (int i = headerRow + 1; i < rows.size(); i++) {
+            List<String> row = rows.get(i);
+            if (row.isEmpty() || clean(row.get(0)).startsWith("#") || row.stream().allMatch(c -> clean(c).isEmpty())) {
+                continue;
+            }
+            if (row.size() <= requiredColumns) {
+                continue;
+            }
+            if (clean(row.get(businessTypeColumn)).contains("退款")) {
+                continue;
+            }
+            String paymentNo = clean(row.get(paymentNoColumn));
+            if (paymentNo.isEmpty()) {
+                continue;
+            }
+            entries.add(new ChannelBillEntry(
+                    paymentNo,
+                    clean(row.get(channelTradeNoColumn)),
+                    yuanToFen(clean(row.get(amountColumn)))));
+        }
+        return List.copyOf(entries);
+    }
+
+    private static int headerColumn(List<String> row, String header) {
+        for (int i = 0; i < row.size(); i++) {
+            if (clean(row.get(i)).startsWith(header)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static List<List<String>> parseCsvRows(String text) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean quoted = false;
+        for (int i = 0; i < text.length(); i++) {
+            char current = text.charAt(i);
+            if (quoted) {
+                if (current == '"') {
+                    if (i + 1 < text.length() && text.charAt(i + 1) == '"') {
+                        cell.append('"');
+                        i++;
+                    } else {
+                        quoted = false;
+                    }
+                } else {
+                    cell.append(current);
+                }
+                continue;
+            }
+            if (current == '"' && cell.isEmpty()) {
+                quoted = true;
+            } else if (current == ',') {
+                row.add(cell.toString());
+                cell.setLength(0);
+            } else if (current == '\n' || current == '\r') {
+                if (current == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') {
+                    i++;
+                }
+                row.add(cell.toString());
+                cell.setLength(0);
+                rows.add(row);
+                row = new ArrayList<>();
+            } else {
+                cell.append(current);
+            }
+        }
+        if (quoted) {
+            throw new IllegalArgumentException("CSV 存在未闭合引号");
+        }
+        if (!cell.isEmpty() || !row.isEmpty()) {
+            row.add(cell.toString());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static String clean(String value) {
+        return value == null ? "" : value.replace("\uFEFF", "").trim();
     }
 
     private Instant parseNotifyTime(String text) {

@@ -19,6 +19,7 @@ from eap_platform.auth import decode_token
 from eap_platform.metrics import MetricsMiddleware, metrics_response
 from eap_platform.openapi import merged_spec
 from eap_platform.response import TraceMiddleware
+from services.gateway.trade_access import TradeAccessAuthorizer
 
 ROUTES = [
     ("/api/v1/iam", "iam"),
@@ -56,6 +57,15 @@ ALIASES = {
 }
 
 PUBLIC_PATHS = {"/health", "/metrics", "/openapi.json", "/api-contract", "/"}
+
+app_access_authorizer = TradeAccessAuthorizer(
+    config.app_registry_url(),
+    config.trade_internal_secret(),
+    timeout=config.app_access_timeout(),
+    success_ttl=config.app_access_success_ttl(),
+    denial_ttl=config.app_access_denial_ttl(),
+    max_entries=config.app_access_cache_max_entries(),
+)
 
 
 def resolve(path: str):
@@ -154,6 +164,11 @@ def metrics():
     return metrics_response()
 
 
+@app.on_event("shutdown")
+async def close_trade_access_authorizer():
+    await app_access_authorizer.aclose()
+
+
 @app.get("/openapi.json", include_in_schema=False)
 def openapi_contract():
     return merged_spec()
@@ -213,6 +228,9 @@ async def proxy(full_path: str, request: Request):
         tenant_id = payload.get("tenant_id") or ""
         if not app_id or not tenant_id:
             return _error(request, 401, "AUTH_003", "身份凭证缺少应用或租户上下文")
+        access = await app_access_authorizer.authorize(app_id, tenant_id)
+        if not access.allowed:
+            return _error(request, access.http_status, access.code, access.message)
         headers["x-app-id"] = app_id
         headers["x-tenant-id"] = tenant_id
 

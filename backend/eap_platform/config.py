@@ -54,6 +54,30 @@ def internal_token() -> str:
     return env("EAP_INTERNAL_TOKEN", "eap-local-internal-token")
 
 
+def app_registry_url() -> str:
+    return env("EAP_APP_REGISTRY_URL", "http://127.0.0.1:8084").rstrip("/")
+
+
+def trade_internal_secret() -> str:
+    return env("TRADE_INTERNAL_SECRET", "dev-internal-secret-change-me")
+
+
+def app_access_timeout() -> float:
+    return min(2.0, max(0.01, float(env("EAP_APP_ACCESS_TIMEOUT", "1.5"))))
+
+
+def app_access_success_ttl() -> float:
+    return max(0.0, float(env("EAP_APP_ACCESS_CACHE_SUCCESS_TTL", "60")))
+
+
+def app_access_denial_ttl() -> float:
+    return max(0.0, float(env("EAP_APP_ACCESS_CACHE_DENIAL_TTL", "10")))
+
+
+def app_access_cache_max_entries() -> int:
+    return max(1, int(env("EAP_APP_ACCESS_CACHE_MAX_ENTRIES", "1024")))
+
+
 def access_token_ttl() -> int:
     return int(env("EAP_ACCESS_TOKEN_TTL", "43200"))  # 12 小时
 

@@ -60,7 +60,13 @@ public enum TradeErrorCode {
     PRICE_NOT_CONFIGURED("T422402", "商品未配置有效销售价格", 422, ErrorCategory.BUSINESS),
     CATEGORY_CYCLE_DETECTED("T400402", "类目父级关系存在环", 400, ErrorCategory.BUSINESS),
     SKU_CODE_DUPLICATED("T409404", "SKU 编码在租户内已存在", 409, ErrorCategory.BUSINESS),
-    GRANT_REVOKED("T409405", "渠道授权已撤销", 409, ErrorCategory.BUSINESS);
+    GRANT_REVOKED("T409405", "渠道授权已撤销", 409, ErrorCategory.BUSINESS),
+
+    // ===== 应用登记 =====
+    APP_NOT_FOUND("T404501", "应用不存在", 404, ErrorCategory.BUSINESS),
+    APP_EXISTS("T409501", "应用已存在", 409, ErrorCategory.BUSINESS),
+    APP_BINDING_NOT_FOUND("T404502", "应用与租户绑定不存在", 404, ErrorCategory.BUSINESS),
+    APP_ACCESS_DENIED("T403501", "应用或租户绑定已失效", 403, ErrorCategory.BUSINESS);
 
     private final String code;
     private final String message;

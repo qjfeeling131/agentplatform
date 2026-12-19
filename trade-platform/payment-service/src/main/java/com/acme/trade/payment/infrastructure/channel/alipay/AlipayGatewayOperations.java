@@ -26,6 +26,13 @@ public interface AlipayGatewayOperations {
                   long amountFen, String reason);
 
     /**
+     * 查询交易账单临时下载地址（alipay.data.dataservice.bill.downloadurl.query）。
+     */
+    default BillUrl billDownloadUrl(Credential credential, String billDate) {
+        throw new GatewayException("支付宝账单下载地址查询未实现");
+    }
+
+    /**
      * 支付宝商户凭证。所有密钥均为 Base64 文本（PKCS8 应用私钥 / X509 支付宝公钥），
      * 不允许写入代码仓库；来源为加密的商户渠道绑定或环境变量。
      */
@@ -53,12 +60,22 @@ public interface AlipayGatewayOperations {
     }
 
     /**
+     * 交易账单临时下载地址。
+     */
+    record BillUrl(String url) {
+    }
+
+    /**
      * 调用支付宝网关发生网络/协议级异常时抛出，由适配器映射为 UNKNOWN 而非误判失败。
      */
     class GatewayException extends RuntimeException {
 
         @java.io.Serial
         private static final long serialVersionUID = 1L;
+
+        public GatewayException(String message) {
+            super(message);
+        }
 
         public GatewayException(String message, Throwable cause) {
             super(message, cause);

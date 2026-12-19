@@ -111,6 +111,15 @@ public final class ProductModels {
             String operatorId, String comment, Instant createdAt) {
     }
 
+    /**
+     * 商品在单一渠道的有效发布状态。历史仍保存在 PublishRecord，
+     * 本模型只表达当前状态，由 (appId, tenantId, productId, channelCode) 唯一确定。
+     */
+    public record ChannelPublishState(
+            String appId, String tenantId, String productId, String channelCode,
+            String status, long productVersion, Instant publishedAt, Instant updatedAt) {
+    }
+
     public record AuditLog(
             String auditId, String appId, String tenantId, String aggregateType, String aggregateId,
             String action, String operatorId, String beforeData, String afterData,

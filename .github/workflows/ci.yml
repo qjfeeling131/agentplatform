@@ -19,6 +19,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       deploy: ${{ steps.filter.outputs.deploy }}
       contract: ${{ steps.filter.outputs.contract }}
+      trade: ${{ steps.filter.outputs.trade }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -40,6 +41,8 @@ jobs:
               - 'backend/runtimes/**'
               - 'backend/eap_platform/**'
               - 'docs/api/**'
+            trade:
+              - 'trade-platform/**'
 
   contract:
     name: OpenAPI 契约校验
@@ -95,6 +98,23 @@ jobs:
       - name: 失败日志
         if: failure()
         run: docker logs --tail 100 eap-pg
+
+  trade:
+    name: 交易平台测试
+    needs: changes
+    if: needs.changes.outputs.trade == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: mvn test
+        working-directory: trade-platform
+        run: mvn -B -ntp test
 
   web:
     name: 前端构建

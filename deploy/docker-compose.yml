@@ -61,6 +61,42 @@ services:
       retries: 20
       start_period: 10s
 
+  app-db:
+    image: postgres:16-alpine
+    container_name: app-registry-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app_registry
+      POSTGRES_USER: app_registry
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-app_registry}
+    volumes:
+      - app-db-data:/var/lib/postgresql/data
+    networks:
+      - eap
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_registry -d app_registry"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  app-service:
+    build:
+      context: ../trade-platform
+      dockerfile: app-service/Dockerfile.runtime
+    container_name: app-service
+    restart: unless-stopped
+    environment:
+      APP_DB_URL: jdbc:postgresql://app-db:5432/app_registry
+      APP_DB_USER: app_registry
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_registry}
+      TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
+    depends_on:
+      app-db:
+        condition: service_healthy
+    networks:
+      - eap
+
   iam:
     <<: *backend
     command: ["python", "-m", "uvicorn", "services.iam.main:app", "--host", "0.0.0.0", "--port", "5201"]
@@ -199,6 +235,10 @@ services:
   gateway:
     <<: *backend
     command: ["python", "-m", "uvicorn", "services.gateway.main:app", "--host", "0.0.0.0", "--port", "3000"]
+    environment:
+      <<: *backend-env
+      EAP_APP_REGISTRY_URL: http://app-service:8084
+      TRADE_INTERNAL_SECRET: ${TRADE_INTERNAL_SECRET:-dev-internal-secret-change-me}
     ports:
       - "3000:3000"
     depends_on:
@@ -218,6 +258,8 @@ services:
         condition: service_healthy
       release-manager:
         condition: service_healthy
+      app-service:
+        condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/health')"]
       interval: 10s
@@ -238,7 +280,7 @@ services:
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
     ports:
-      - "18081:8081"
+      - "127.0.0.1:18081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -268,7 +310,7 @@ services:
       ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
       TRADE_ALIPAY_DEFAULT_MERCHANT_ID: ${TRADE_ALIPAY_DEFAULT_MERCHANT_ID:-MERCHANT_DEFAULT}
     ports:
-      - "18082:8082"
+      - "127.0.0.1:18082:8082"
     depends_on:
       postgres:
         condition: service_healthy
@@ -289,7 +331,7 @@ services:
       PRODUCT_DB_PASSWORD: product_center
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
     ports:
-      - "18083:8083"
+      - "127.0.0.1:18083:8083"
     depends_on:
       postgres:
         condition: service_healthy
@@ -348,5 +390,6 @@ networks:
 
 volumes:
   postgres-data:
+  app-db-data:
   file-data:
   prometheus-data:

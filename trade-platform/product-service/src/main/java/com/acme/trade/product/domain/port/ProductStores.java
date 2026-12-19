@@ -5,6 +5,7 @@ import com.acme.trade.product.domain.model.ProductModels.AttributeValue;
 import com.acme.trade.product.domain.model.ProductModels.AuditLog;
 import com.acme.trade.product.domain.model.ProductModels.Category;
 import com.acme.trade.product.domain.model.ProductModels.ChannelProduct;
+import com.acme.trade.product.domain.model.ProductModels.ChannelPublishState;
 import com.acme.trade.product.domain.model.ProductModels.Grant;
 import com.acme.trade.product.domain.model.ProductModels.PriceList;
 import com.acme.trade.product.domain.model.ProductModels.PriceQuote;
@@ -160,6 +161,13 @@ public final class ProductStores {
         void updateGrantStatus(String grantId, String appId, String tenantId, String status);
 
         void insertPublishRecord(PublishRecord record);
+
+        List<ChannelPublishState> listChannelPublishStates(String productId, String appId, String tenantId);
+
+        void upsertChannelPublishState(ChannelPublishState state);
+
+        void markAllChannelsOffShelf(String productId, String appId, String tenantId,
+                                     long productVersion, Instant updatedAt);
 
         void insertAuditLog(AuditLog log);
 

@@ -1,6 +1,9 @@
 package com.acme.trade.payment.domain.port;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 支付渠道适配端口。
@@ -18,6 +21,13 @@ public interface PaymentChannelPort {
     ChannelPayResult pay(ChannelPayRequest request, Map<String, String> credentials);
 
     ChannelRefundResult refund(ChannelRefundRequest request, Map<String, String> credentials);
+
+    /**
+     * 下载并解析指定账期的成功交易账单；empty 表示渠道不具备账单能力。
+     */
+    default Optional<List<ChannelBillEntry>> fetchBill(Map<String, String> credentials, LocalDate billDate) {
+        return Optional.empty();
+    }
 
     /**
      * 主动查询支付结果，用于 UNKNOWN/超时支付单的补偿核对。

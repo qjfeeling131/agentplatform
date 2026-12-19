@@ -46,7 +46,8 @@ public class ChannelApplicationService {
         Instant now = platform.now();
         Grant grant = new Grant(
                 platform.newId("GRT"), ctx.appId(), ctx.tenantId(), cmd.productId(),
-                cmd.targetTenantId(),
+                // PRD 要求目标租户必填；未传时只允许授权给当前租户，不能隐式变成跨租户通配。
+                isBlank(cmd.targetTenantId()) ? ctx.tenantId() : cmd.targetTenantId().trim(),
                 isBlank(cmd.appId()) ? ctx.appId() : cmd.appId().trim(),
                 cmd.channelCode().trim(),
                 isBlank(cmd.permissionType()) ? "SELL" : cmd.permissionType(),

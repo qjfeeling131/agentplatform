@@ -13,6 +13,7 @@ import com.acme.trade.product.application.view.ProductViews.PageView;
 import com.acme.trade.product.application.view.ProductViews.ProductDetail;
 import com.acme.trade.product.domain.model.ProductModels.AttributeValue;
 import com.acme.trade.product.domain.model.ProductModels.AuditLog;
+import com.acme.trade.product.domain.model.ProductModels.ChannelPublishState;
 import com.acme.trade.product.domain.model.ProductModels.Product;
 import com.acme.trade.product.domain.model.ProductModels.ProductMedia;
 import com.acme.trade.product.domain.model.ProductModels.PublishRecord;
@@ -192,6 +193,10 @@ public class ProductApplicationService {
     @Transactional
     public ProductDetail updateProduct(AppContext ctx, String productId, ProductUpdate cmd) {
         Product existing = requireProduct(ctx, productId);
+        if (ProductStatus.PUBLISHED.name().equals(existing.status())) {
+            throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                    "已发布商品不能直接修改，请先下架或通过新版本重新审核");
+        }
         if (cmd == null) {
             throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "请求体不能为空");
         }
@@ -247,6 +252,11 @@ public class ProductApplicationService {
     public Sku updateSku(AppContext ctx, String skuId, SkuUpdate cmd) {
         Sku existing = productStore.findSku(skuId, ctx.appId(), ctx.tenantId())
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.SKU_NOT_FOUND));
+        Product parent = requireProduct(ctx, existing.productId());
+        if (ProductStatus.PUBLISHED.name().equals(parent.status())) {
+            throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                    "已发布商品的 SKU 不能直接修改，请先下架或通过新版本重新审核");
+        }
         if (cmd == null) {
             throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "请求体不能为空");
         }
@@ -273,27 +283,50 @@ public class ProductApplicationService {
         ProductStatus target = mapActionTarget(action);
         ProductStateMachine.requireTransition(current, target);
 
+        List<String> publishChannels = target == ProductStatus.PUBLISHED
+                ? normalizeChannels(command) : List.of();
+        List<String> offShelfChannels = target == ProductStatus.UNPUBLISHED
+                ? activeChannelCodes(ctx, productId) : List.of();
+
         if (target == ProductStatus.PUBLISHED) {
             assertPublishReady(ctx, product);
+            assertChannelsNotPublished(ctx, productId, publishChannels);
         }
 
         String comment = command == null ? null : firstNonBlank(command.comment(), command.reason());
         Instant now = platform.now();
 
-        // 状态落库（带当前 version 乐观锁）。
+        // 商品状态、渠道有效状态与历史记录在同一事务内更新。
         productStore.updateProductStatus(productId, ctx.appId(), ctx.tenantId(),
                 target.name(), operator, product.version());
         long newVersion = product.version() + 1;
 
-        // 生命周期记录。
+        for (String channelCode : publishChannels) {
+            grantStore.upsertChannelPublishState(new ChannelPublishState(
+                    ctx.appId(), ctx.tenantId(), productId, channelCode,
+                    ProductStatus.PUBLISHED.name(), newVersion, now, now));
+        }
+        if (target == ProductStatus.UNPUBLISHED) {
+            // 商品下架必须关闭全部有效渠道，不能只更新 SPU 状态而残留渠道可售状态。
+            grantStore.markAllChannelsOffShelf(productId, ctx.appId(), ctx.tenantId(), newVersion, now);
+        }
+
         platform.appendEvent(ctx, "PRODUCT", productId, eventType(action), Map.of(
                 "action", action, "fromStatus", current.name(), "toStatus", target.name(),
                 "operator", operator == null ? "" : operator,
                 "comment", comment == null ? "" : comment));
 
-        grantStore.insertPublishRecord(new PublishRecord(
-                platform.newId("PUB"), ctx.appId(), ctx.tenantId(), productId, action,
-                current.name(), target.name(), null, newVersion, operator, comment, now));
+        List<String> recordChannels = target == ProductStatus.PUBLISHED ? publishChannels
+                : target == ProductStatus.UNPUBLISHED ? offShelfChannels : List.of();
+        if (recordChannels.isEmpty()) {
+            insertPublishRecord(ctx, productId, action, current, target, null,
+                    newVersion, operator, comment, now);
+        } else {
+            for (String channelCode : recordChannels) {
+                insertPublishRecord(ctx, productId, action, current, target, channelCode,
+                        newVersion, operator, comment, now);
+            }
+        }
 
         grantStore.insertAuditLog(new AuditLog(
                 platform.newId("AUD"), ctx.appId(), ctx.tenantId(), "PRODUCT", productId,
@@ -305,19 +338,59 @@ public class ProductApplicationService {
         return getProductDetail(ctx, productId);
     }
 
-    private void assertPublishReady(AppContext ctx, Product product) {
-        if (!requirePriceOnPublish) {
+    private void insertPublishRecord(AppContext ctx, String productId, String action,
+                                     ProductStatus current, ProductStatus target, String channelCode,
+                                     long productVersion, String operator, String comment, Instant now) {
+        grantStore.insertPublishRecord(new PublishRecord(
+                platform.newId("PUB"), ctx.appId(), ctx.tenantId(), productId, action,
+                current.name(), target.name(), channelCode, productVersion, operator, comment, now));
+    }
+
+    private List<String> activeChannelCodes(AppContext ctx, String productId) {
+        return grantStore.listChannelPublishStates(productId, ctx.appId(), ctx.tenantId()).stream()
+                .filter(state -> ProductStatus.PUBLISHED.name().equals(state.status()))
+                .map(ChannelPublishState::channelCode)
+                .toList();
+    }
+
+    private void assertChannelsNotPublished(AppContext ctx, String productId, List<String> channelCodes) {
+        if (channelCodes.isEmpty()) {
             return;
         }
+        List<String> active = activeChannelCodes(ctx, productId);
+        for (String channelCode : channelCodes) {
+            if (active.contains(channelCode)) {
+                throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                        "商品已在渠道发布: " + channelCode);
+            }
+        }
+    }
+
+    private static List<String> normalizeChannels(LifecycleCommand command) {
+        if (command == null || command.channelCodes() == null) {
+            return List.of();
+        }
+        return command.channelCodes().stream()
+                .filter(channel -> channel != null && !channel.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+    }
+
+    private void assertPublishReady(AppContext ctx, Product product) {
+        // 类目和 SKU 属于结构完整性约束，不受“是否强制配价”开关影响。
         if (isBlank(product.categoryId())
                 || catalogStore.findCategory(ctx.appId(), ctx.tenantId(), product.categoryId()).isEmpty()) {
-            throw new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
+            throw new BusinessException(TradeErrorCode.CATEGORY_NOT_FOUND,
                     "发布前必须挂载有效类目");
         }
         long activeSkus = productStore.countActiveSkus(product.productId(), ctx.appId(), ctx.tenantId());
         if (activeSkus <= 0) {
-            throw new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
+            throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
                     "发布前至少需要一个启用状态的 SKU");
+        }
+        if (!requirePriceOnPublish) {
+            return;
         }
         boolean hasPrice = pricingStore.existsValidSalePrice(
                 product.productId(), ctx.appId(), ctx.tenantId(), platform.now());

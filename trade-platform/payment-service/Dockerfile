@@ -3,6 +3,7 @@ WORKDIR /workspace
 
 COPY pom.xml .
 COPY trade-shared/pom.xml trade-shared/
+COPY app-service/pom.xml app-service/
 COPY order-service/pom.xml order-service/
 COPY payment-service/pom.xml payment-service/
 

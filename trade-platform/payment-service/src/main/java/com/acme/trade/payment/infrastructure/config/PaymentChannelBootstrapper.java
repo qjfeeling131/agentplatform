@@ -30,7 +30,7 @@ public class PaymentChannelBootstrapper implements ApplicationRunner {
 
     private static final String INSERT_CHANNEL = """
             INSERT INTO payment_channel (channel_code, channel_name, enabled, created_at)
-            VALUES (?, ?, TRUE, ?)
+            VALUES (?, ?, ?, ?)
             """;
 
     private static final String INSERT_MERCHANT = """
@@ -66,15 +66,14 @@ public class PaymentChannelBootstrapper implements ApplicationRunner {
             return;
         }
         Instant now = Instant.now();
-        insertQuietly(INSERT_CHANNEL, MockChannelAdapter.CHANNEL_CODE, "Mock 渠道", Timestamp.from(now));
-        insertQuietly(INSERT_CHANNEL, WechatPayChannelAdapter.CHANNEL_CODE, "微信支付", Timestamp.from(now));
-        insertQuietly(INSERT_CHANNEL, AlipayChannelAdapter.CHANNEL_CODE, "支付宝", Timestamp.from(now));
+        insertQuietly(INSERT_CHANNEL, MockChannelAdapter.CHANNEL_CODE, "Mock 渠道", true, Timestamp.from(now));
+        insertQuietly(INSERT_CHANNEL, WechatPayChannelAdapter.CHANNEL_CODE, "微信支付", false, Timestamp.from(now));
+        insertQuietly(INSERT_CHANNEL, AlipayChannelAdapter.CHANNEL_CODE, "支付宝", true, Timestamp.from(now));
 
         insertQuietly(INSERT_MERCHANT, defaultMerchantId, "默认商户主体", Timestamp.from(now));
 
         List<String> channels = List.of(
                 MockChannelAdapter.CHANNEL_CODE,
-                WechatPayChannelAdapter.CHANNEL_CODE,
                 AlipayChannelAdapter.CHANNEL_CODE);
         for (String channel : channels) {
             String credentials = "sign_secret=dev-" + channel.toLowerCase().replace('_', '-') + "-sign-secret";

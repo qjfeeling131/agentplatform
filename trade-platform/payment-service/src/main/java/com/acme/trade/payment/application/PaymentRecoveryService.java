@@ -65,8 +65,27 @@ public class PaymentRecoveryService {
         this.staleAfterSeconds = staleAfterSeconds;
         this.batchSize = batchSize;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.transactionTemplate.setPropagationBehavior(
+                org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.channels = channelAdapters.stream()
                 .collect(Collectors.toUnmodifiableMap(PaymentChannelPort::channelCode, Function.identity()));
+    }
+
+    /**
+     * 对账命中渠道成功流水时立即补偿；只有 PAYING/UNKNOWN 才允许驱动状态恢复。
+     */
+    public boolean compensateNow(String appId, String tenantId, String paymentNo) {
+        Boolean executed = transactionTemplate.execute(tx -> {
+            PaymentOrder payment = paymentOrderRepository.findByPaymentNo(appId, tenantId, paymentNo)
+                    .orElse(null);
+            if (payment == null || (payment.status() != com.acme.trade.payment.domain.model.PaymentStatus.PAYING
+                    && payment.status() != com.acme.trade.payment.domain.model.PaymentStatus.UNKNOWN)) {
+                return false;
+            }
+            recoverOne(payment, clock.instant());
+            return true;
+        });
+        return Boolean.TRUE.equals(executed);
     }
 
     @Scheduled(fixedDelayString = "${trade.payment.recovery-interval-ms:30000}")
