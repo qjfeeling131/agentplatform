@@ -81,7 +81,13 @@ public final class ProductCommands {
             Long version) {
     }
 
-    public record LifecycleCommand(String reason, String comment) {
+    /**
+     * 生命周期命令。
+     *
+     * @param channelCodes 仅 publish 生效：发布到哪些渠道；为空表示不限定渠道
+     *                     （兼容历史商品按“已发布即全渠道可见”处理）。下架始终关闭全部有效渠道。
+     */
+    public record LifecycleCommand(String reason, String comment, List<String> channelCodes) {
     }
 
     public record PriceListCreate(

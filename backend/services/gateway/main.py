@@ -19,6 +19,7 @@ from eap_platform.auth import decode_token
 from eap_platform.metrics import MetricsMiddleware, metrics_response
 from eap_platform.openapi import merged_spec
 from eap_platform.response import TraceMiddleware
+from services.gateway.trade_access import TradeAccessAuthorizer, TradeAccessUnavailable
 
 ROUTES = [
     ("/api/v1/iam", "iam"),
@@ -56,6 +57,16 @@ ALIASES = {
 }
 
 PUBLIC_PATHS = {"/health", "/metrics", "/openapi.json", "/api-contract", "/"}
+
+# 交易服务应用级准入：调用 app-service 校验应用与租户绑定，异常时 fail closed。
+app_access_authorizer = TradeAccessAuthorizer(
+    base_url=config.app_registry_url(),
+    secret=config.trade_internal_secret(),
+    timeout=config.trade_access_timeout(),
+    allow_ttl=config.trade_access_allow_ttl(),
+    deny_ttl=config.trade_access_deny_ttl(),
+    max_entries=config.trade_access_cache_size(),
+)
 
 
 def resolve(path: str):
@@ -213,6 +224,13 @@ async def proxy(full_path: str, request: Request):
         tenant_id = payload.get("tenant_id") or ""
         if not app_id or not tenant_id:
             return _error(request, 401, "AUTH_003", "身份凭证缺少应用或租户上下文")
+        try:
+            allowed = await app_access_authorizer.authorize(app_id, tenant_id)
+        except TradeAccessUnavailable as exc:
+            print(f"[gateway] app registry unavailable: {exc}", flush=True)
+            return _error(request, 503, "APP_REGISTRY_UNAVAILABLE", "应用登记服务暂不可用，请稍后重试")
+        if not allowed:
+            return _error(request, 403, "APP_ACCESS_DENIED", "应用或租户未获准访问交易接口")
         headers["x-app-id"] = app_id
         headers["x-tenant-id"] = tenant_id
 
@@ -241,3 +259,9 @@ async def proxy(full_path: str, request: Request):
 
     return StreamingResponse(stream_body(), status_code=response.status_code,
                              headers=response_headers)
+
+
+@app.on_event("shutdown")
+async def shutdown_trade_access() -> None:
+    """进程退出时释放应用登记准入的 HTTP 连接池。"""
+    await app_access_authorizer.aclose()

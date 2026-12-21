@@ -117,6 +117,13 @@ public class JdbcPaymentOrderRepository implements PaymentOrderRepository {
     }
 
     @Override
+    public Optional<PaymentOrder> lockByPaymentNo(String appId, String tenantId, String paymentNo) {
+        return jdbcTemplate.query(SELECT + " WHERE payment_no = ? AND app_id = ? AND tenant_id = ? FOR UPDATE",
+                        this::mapRow, paymentNo, appId, tenantId)
+                .stream().findFirst().map(this::toAggregate);
+    }
+
+    @Override
     public List<PaymentOrder> findActiveByOrderNo(String appId, String tenantId, String orderNo) {
         return jdbcTemplate.query(SELECT + """
                          WHERE order_no = ? AND app_id = ? AND tenant_id = ? AND status <> 'CLOSED'

@@ -44,9 +44,11 @@ public class ChannelApplicationService {
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.PRODUCT_NOT_FOUND));
 
         Instant now = platform.now();
+        // 目标租户必填：未显式指定时默认授权方自己的租户，禁止生成隐式跨租户通配授权。
+        String targetTenantId = isBlank(cmd.targetTenantId()) ? ctx.tenantId() : cmd.targetTenantId().trim();
         Grant grant = new Grant(
                 platform.newId("GRT"), ctx.appId(), ctx.tenantId(), cmd.productId(),
-                cmd.targetTenantId(),
+                targetTenantId,
                 isBlank(cmd.appId()) ? ctx.appId() : cmd.appId().trim(),
                 cmd.channelCode().trim(),
                 isBlank(cmd.permissionType()) ? "SELL" : cmd.permissionType(),

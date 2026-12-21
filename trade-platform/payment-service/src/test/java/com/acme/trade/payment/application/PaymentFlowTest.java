@@ -151,6 +151,35 @@ class PaymentFlowTest {
     }
 
     @Test
+    void refundShouldRejectNonPositiveAmount() {
+        PaymentView created = payMockPayment();
+
+        assertThatThrownBy(() -> refundService.createRefund(CONTEXT,
+                new CreateRefundCommand(created.paymentNo(), 0L, "零金额退款"), "IDEM-REF-ZERO"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.VALIDATION_ERROR);
+
+        assertThatThrownBy(() -> refundService.createRefund(CONTEXT,
+                new CreateRefundCommand(created.paymentNo(), -100L, "负金额退款"), "IDEM-REF-NEG"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.VALIDATION_ERROR);
+    }
+
+    @Test
+    void existingPaymentWithDifferentChannelShouldBeRejectedAsConflict() {
+        paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-CHANNEL-1");
+
+        CreatePaymentCommand otherChannel = new CreatePaymentCommand(
+                ORDER_NO, "WECHAT_PAY", "JSAPI", "WECHAT_MINI_PROGRAM", "OPENID", "127.0.0.1");
+        assertThatThrownBy(() -> paymentService.createPayment(CONTEXT, otherChannel, "IDEM-CHANNEL-2"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).errorCode())
+                .isEqualTo(TradeErrorCode.PAYMENT_STATE_CONFLICT);
+    }
+
+    @Test
     void createPaymentWithSameIdempotencyKeyButDifferentRequestShouldFail() {
         paymentService.createPayment(CONTEXT, createCommand("MOCK"), "IDEM-CONFLICT-1");
 

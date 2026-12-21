@@ -1,4 +1,19 @@
 services:
+  app-db:
+    image: postgres:16-alpine
+    container_name: app-registry-db
+    environment:
+      POSTGRES_DB: app_registry
+      POSTGRES_USER: app_registry
+      POSTGRES_PASSWORD: app_registry
+    volumes:
+      - app-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app_registry -d app_registry"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   order-db:
     image: postgres:16-alpine
     container_name: order-center-db
@@ -7,7 +22,7 @@ services:
       POSTGRES_USER: order_center
       POSTGRES_PASSWORD: order_center
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - order-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +39,7 @@ services:
       POSTGRES_USER: payment_center
       POSTGRES_PASSWORD: payment_center
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - payment-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -32,6 +47,39 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  product-db:
+    image: postgres:16-alpine
+    container_name: product-center-db
+    environment:
+      POSTGRES_DB: product_center
+      POSTGRES_USER: product_center
+      POSTGRES_PASSWORD: product_center
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - product-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U product_center -d product_center"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app-service:
+    build:
+      context: .
+      dockerfile: app-service/Dockerfile
+    container_name: app-service
+    environment:
+      APP_DB_URL: jdbc:postgresql://app-db:5432/app_registry
+      APP_DB_USER: app_registry
+      APP_DB_PASSWORD: app_registry
+      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
+    ports:
+      - "127.0.0.1:8084:8084"
+    depends_on:
+      app-db:
+        condition: service_healthy
 
   order-service:
     build:
@@ -45,7 +93,7 @@ services:
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     depends_on:
       order-db:
         condition: service_healthy
@@ -64,13 +112,31 @@ services:
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
       TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     depends_on:
       payment-db:
         condition: service_healthy
       order-service:
         condition: service_started
 
+  product-service:
+    build:
+      context: .
+      dockerfile: product-service/Dockerfile
+    container_name: product-service
+    environment:
+      PRODUCT_DB_URL: jdbc:postgresql://product-db:5432/product_center
+      PRODUCT_DB_USER: product_center
+      PRODUCT_DB_PASSWORD: product_center
+      TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      product-db:
+        condition: service_healthy
+
 volumes:
+  app-db-data:
   order-db-data:
   payment-db-data:
+  product-db-data:
