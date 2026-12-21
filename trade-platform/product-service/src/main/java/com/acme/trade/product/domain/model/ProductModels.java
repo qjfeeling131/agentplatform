@@ -111,6 +111,17 @@ public final class ProductModels {
             String operatorId, String comment, Instant createdAt) {
     }
 
+    /**
+     * 商品在某渠道上的当前有效发布状态。
+     *
+     * <p>与不可变的 {@link PublishRecord} 历史互补：本记录按
+     * (appId, tenantId, productId, channelCode) 唯一，只表达“当下是否在该渠道可售”。</p>
+     */
+    public record ChannelPublishState(
+            String appId, String tenantId, String productId, String channelCode,
+            String status, long productVersion, Instant publishedAt, Instant updatedAt) {
+    }
+
     public record AuditLog(
             String auditId, String appId, String tenantId, String aggregateType, String aggregateId,
             String action, String operatorId, String beforeData, String afterData,

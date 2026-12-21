@@ -5,6 +5,7 @@ import com.acme.trade.product.domain.model.ProductModels.AttributeValue;
 import com.acme.trade.product.domain.model.ProductModels.AuditLog;
 import com.acme.trade.product.domain.model.ProductModels.Category;
 import com.acme.trade.product.domain.model.ProductModels.ChannelProduct;
+import com.acme.trade.product.domain.model.ProductModels.ChannelPublishState;
 import com.acme.trade.product.domain.model.ProductModels.Grant;
 import com.acme.trade.product.domain.model.ProductModels.PriceList;
 import com.acme.trade.product.domain.model.ProductModels.PriceQuote;
@@ -162,6 +163,16 @@ public final class ProductStores {
         void insertPublishRecord(PublishRecord record);
 
         void insertAuditLog(AuditLog log);
+
+        /** 查询商品当前各渠道有效发布状态。 */
+        List<ChannelPublishState> listChannelPublishStates(String productId, String appId, String tenantId);
+
+        /** 按 (appId, tenantId, productId, channelCode) 写入或更新渠道发布状态。 */
+        void upsertChannelPublishState(ChannelPublishState state);
+
+        /** 下架时把商品全部渠道状态置为 OFF_SHELF，避免残留渠道仍可售。 */
+        void markAllChannelsOffShelf(String productId, String appId, String tenantId,
+                                     long productVersion, Instant updatedAt);
 
         List<ChannelProduct> listChannelProducts(String appId, String tenantId,
                                                  String channelCode, String targetAppId, Instant now);

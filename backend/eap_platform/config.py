@@ -54,6 +54,32 @@ def internal_token() -> str:
     return env("EAP_INTERNAL_TOKEN", "eap-local-internal-token")
 
 
+def app_registry_url() -> str:
+    """应用登记服务地址（app-service）。"""
+    return env("EAP_APP_REGISTRY_URL", "http://127.0.0.1:8084").rstrip("/")
+
+
+def trade_internal_secret() -> str:
+    """网关调用交易内部接口的共享密钥，必须与 app-service 配置一致。"""
+    return env("TRADE_INTERNAL_SECRET", "dev-internal-secret-change-me")
+
+
+def trade_access_timeout() -> float:
+    return float(env("EAP_TRADE_ACCESS_TIMEOUT", "1.5"))
+
+
+def trade_access_allow_ttl() -> float:
+    return float(env("EAP_TRADE_ACCESS_ALLOW_TTL", "60"))
+
+
+def trade_access_deny_ttl() -> float:
+    return float(env("EAP_TRADE_ACCESS_DENY_TTL", "10"))
+
+
+def trade_access_cache_size() -> int:
+    return int(env("EAP_TRADE_ACCESS_CACHE_SIZE", "1024"))
+
+
 def access_token_ttl() -> int:
     return int(env("EAP_ACCESS_TOKEN_TTL", "43200"))  # 12 小时
 

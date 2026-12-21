@@ -100,14 +100,18 @@ public class RefundApplicationService {
             return RefundView.from(requireRefund(context, record.resourceNo()));
         }
 
+        // 行锁读取支付单：并发退款必须先串行化，再基于最新已退金额校验可退余额。
         PaymentOrder payment = paymentOrderRepository
-                .findByPaymentNo(context.appId(), context.tenantId(), command.paymentNo())
+                .lockByPaymentNo(context.appId(), context.tenantId(), command.paymentNo())
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.PAYMENT_NOT_FOUND,
                         "支付单不存在: " + command.paymentNo()));
 
         if (payment.status() != PaymentStatus.SUCCEEDED) {
             throw new BusinessException(TradeErrorCode.REFUND_STATE_CONFLICT,
                     "支付单当前状态 " + payment.status() + " 不允许退款");
+        }
+        if (command.refundAmount() <= 0) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR, "退款金额必须大于 0");
         }
         Money refundAmount = Money.of(command.refundAmount(), payment.amount().currency());
         if (refundAmount.isGreaterThan(payment.refundableAmount())) {

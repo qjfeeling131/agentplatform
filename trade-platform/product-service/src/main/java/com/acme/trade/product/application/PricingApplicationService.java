@@ -9,6 +9,7 @@ import com.acme.trade.product.application.command.ProductCommands.RuleTierInput;
 import com.acme.trade.product.application.command.ProductCommands.RuleUpdate;
 import com.acme.trade.product.application.support.ProductPlatform;
 import com.acme.trade.product.application.view.ProductViews.RuleValidationView;
+import com.acme.trade.product.domain.model.ProductModels.Grant;
 import com.acme.trade.product.domain.model.ProductModels.PriceList;
 import com.acme.trade.product.domain.model.ProductModels.PriceQuote;
 import com.acme.trade.product.domain.model.ProductModels.PriceRule;
@@ -17,6 +18,7 @@ import com.acme.trade.product.domain.model.ProductModels.QuoteLine;
 import com.acme.trade.product.domain.model.ProductModels.RuleTier;
 import com.acme.trade.product.domain.model.ProductModels.RuleVersion;
 import com.acme.trade.product.domain.model.ProductModels.Sku;
+import com.acme.trade.product.domain.port.ProductStores.GrantStore;
 import com.acme.trade.product.domain.port.ProductStores.PricingStore;
 import com.acme.trade.product.domain.port.ProductStores.ProductStore;
 import com.acme.trade.product.domain.port.ProductStores.QuoteStore;
@@ -50,17 +52,20 @@ public class PricingApplicationService {
     private final PricingStore pricingStore;
     private final ProductStore productStore;
     private final QuoteStore quoteStore;
+    private final GrantStore grantStore;
     private final ProductPlatform platform;
     private final long quoteTtlSeconds;
 
     public PricingApplicationService(PricingStore pricingStore,
                                      ProductStore productStore,
                                      QuoteStore quoteStore,
+                                     GrantStore grantStore,
                                      ProductPlatform platform,
                                      @Value("${product.quote.ttl-seconds:900}") long quoteTtlSeconds) {
         this.pricingStore = pricingStore;
         this.productStore = productStore;
         this.quoteStore = quoteStore;
+        this.grantStore = grantStore;
         this.platform = platform;
         this.quoteTtlSeconds = quoteTtlSeconds;
     }
@@ -291,6 +296,7 @@ public class PricingApplicationService {
 
         List<PricingEngine.LineInput> lineInputs = new ArrayList<>();
         Map<String, Sku> skuCache = new LinkedHashMap<>();
+        java.util.Set<String> currencies = new java.util.LinkedHashSet<>();
         for (QuoteItemInput item : req.items()) {
             if (item == null || isBlank(item.skuId()) || item.quantity() == null || item.quantity() <= 0) {
                 throw new BusinessException(TradeErrorCode.VALIDATION_ERROR,
@@ -299,14 +305,32 @@ public class PricingApplicationService {
             Sku sku = productStore.findSku(item.skuId(), ctx.appId(), ctx.tenantId())
                     .orElseThrow(() -> new BusinessException(TradeErrorCode.SKU_NOT_FOUND,
                             "SKU 不存在: " + item.skuId()));
-            skuCache.put(sku.skuId(), sku);
+            if (!"ACTIVE".equals(sku.status())) {
+                throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                        "SKU 已停用，不能报价: " + sku.skuCode());
+            }
+            var product = productStore.findProduct(sku.productId(), ctx.appId(), ctx.tenantId())
+                    .orElseThrow(() -> new BusinessException(TradeErrorCode.PRODUCT_NOT_FOUND,
+                            "商品不存在: " + sku.productId()));
+            if (!"PUBLISHED".equals(product.status())) {
+                throw new BusinessException(TradeErrorCode.PRODUCT_STATE_INVALID,
+                        "商品未发布，不能报价: " + product.productNo());
+            }
+            assertChannelAuthorized(ctx, product.productId(), channelCode, now);
             ProductPrice price = pricingStore.findEffectivePriceForSku(
                     ctx.appId(), ctx.tenantId(), sku.skuId(), priceListCode, now)
                     .orElseThrow(() -> new BusinessException(TradeErrorCode.PRICE_NOT_CONFIGURED,
                             "SKU 暂无生效价格: " + sku.skuCode()));
+            currencies.add(price.currency());
+            skuCache.put(sku.skuId(), sku);
             lineInputs.add(new PricingEngine.LineInput(
                     sku.skuId(), sku.productId(), null, item.quantity(), price.unitPrice()));
         }
+        if (currencies.size() > 1) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR,
+                    "同一报价单不允许混用多种币种: " + currencies);
+        }
+        String currency = currencies.isEmpty() ? "CNY" : currencies.iterator().next();
 
         List<PriceRule> publishedRules = pricingStore.listRules(ctx.appId(), ctx.tenantId(), "PUBLISHED");
         List<PricingEngine.RuleSpec> ruleSpecs = publishedRules.stream()
@@ -357,7 +381,7 @@ public class PricingApplicationService {
 
         PriceQuote quote = new PriceQuote(
                 quoteId, ctx.appId(), ctx.tenantId(), channelCode, priceListCode, userSegment,
-                "CNY", result.totalAmount(), result.discountAmount(), result.payableAmount(),
+                currency, result.totalAmount(), result.discountAmount(), result.payableAmount(),
                 appliedRules, expiresAt, now, 0L, quoteLines);
         quoteStore.insertQuote(quote);
 
@@ -381,5 +405,38 @@ public class PricingApplicationService {
 
     private static boolean isBlank(String s) {
         return s == null || s.isBlank();
+    }
+
+    /**
+     * 渠道授权校验口径：自有商品默认可售。
+     *
+     * <p>仅当商品已存在授权记录时，才要求存在一条对当前渠道有效（ACTIVE、在有效期内、
+     * 渠道匹配或为全渠道授权）的授权；全部授权被撤销、过期或失效时禁止报价。</p>
+     */
+    private void assertChannelAuthorized(AppContext ctx, String productId, String channelCode, Instant now) {
+        List<Grant> grants = grantStore.listGrants(ctx.appId(), ctx.tenantId(), null, null, productId, null);
+        if (grants.isEmpty()) {
+            return;
+        }
+        boolean valid = grants.stream().anyMatch(grant -> isGrantValidForChannel(grant, channelCode, now));
+        if (!valid) {
+            throw new BusinessException(TradeErrorCode.PRODUCT_NOT_AUTHORIZED,
+                    "商品在该渠道的授权已撤销、过期或失效");
+        }
+    }
+
+    private static boolean isGrantValidForChannel(Grant grant, String channelCode, Instant now) {
+        if (!"ACTIVE".equals(grant.status())) {
+            return false;
+        }
+        boolean channelMatched = grant.channelCode() == null || grant.channelCode().isBlank()
+                || grant.channelCode().equals(channelCode);
+        if (!channelMatched) {
+            return false;
+        }
+        if (grant.validFrom() != null && grant.validFrom().isAfter(now)) {
+            return false;
+        }
+        return grant.validTo() == null || grant.validTo().isAfter(now);
     }
 }

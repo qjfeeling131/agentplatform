@@ -57,6 +57,11 @@ public final class InMemory {
         }
 
         @Override
+        public Optional<PaymentOrder> lockByPaymentNo(String appId, String tenantId, String paymentNo) {
+            return findByPaymentNo(appId, tenantId, paymentNo);
+        }
+
+        @Override
         public List<PaymentOrder> findActiveByOrderNo(String appId, String tenantId, String orderNo) {
             return orders.values().stream()
                     .filter(payment -> payment.orderNo().equals(orderNo)

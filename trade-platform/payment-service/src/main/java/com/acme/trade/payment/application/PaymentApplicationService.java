@@ -117,9 +117,16 @@ public class PaymentApplicationService {
         List<PaymentOrder> active = paymentOrderRepository.findActiveByOrderNo(
                 context.appId(), context.tenantId(), command.orderNo());
         if (!active.isEmpty()) {
+            PaymentOrder activePayment = active.get(0);
+            // 同一订单已存在有效支付单时，请求渠道必须一致，否则视为状态冲突而非静默复用。
+            if (!activePayment.channelCode().equals(command.channelCode())) {
+                throw new BusinessException(TradeErrorCode.PAYMENT_STATE_CONFLICT,
+                        "订单已存在渠道为 %s 的有效支付单，不能改用渠道 %s"
+                                .formatted(activePayment.channelCode(), command.channelCode()));
+            }
             log.info("订单已存在有效支付单，直接返回 orderNo={} paymentNo={}",
-                    command.orderNo(), active.get(0).paymentNo());
-            return PaymentView.from(active.get(0));
+                    command.orderNo(), activePayment.paymentNo());
+            return PaymentView.from(activePayment);
         }
 
         OrderSnapshot order = orderCenterPort.fetchOrder(context.appId(), context.tenantId(), command.orderNo());

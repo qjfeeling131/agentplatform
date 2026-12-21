@@ -16,6 +16,9 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'product_center') THEN
         CREATE ROLE product_center LOGIN PASSWORD 'product_center';
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_registry') THEN
+        CREATE ROLE app_registry LOGIN PASSWORD 'app_registry';
+    END IF;
 END
 $$;
 
@@ -25,4 +28,6 @@ SELECT 'CREATE DATABASE payment_center OWNER payment_center'
  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'payment_center')\gexec
 SELECT 'CREATE DATABASE product_center OWNER product_center'
  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'product_center')\gexec
+SELECT 'CREATE DATABASE app_registry OWNER app_registry'
+ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'app_registry')\gexec
 EOSQL
