@@ -1,0 +1,33 @@
+{
+  "gateway": "http://localhost:3000",
+  "app_service": "http://localhost:18084",
+  "password_note": "local dev only; default equals admin demo password",
+  "apps": {
+    "wemini": {
+      "code": "wemini-site-admin",
+      "app_id": "063d18f3-1b80-5342-a301-fc2a4bebb266",
+      "app_name": "外卖站点管理系统(wemini)",
+      "app_type": "H5_MP",
+      "tenant_code": "wemini-site",
+      "tenant_id": "c842432c-f489-4c7c-9bcb-355fde5af6bf",
+      "username": "svc_wemini",
+      "user_id": "73bb9e3e-8070-4d7e-9141-1a427474d8b2",
+      "email": "svc_wemini@business.local",
+      "token_preview": "eyJhbGciOiJIUzI1NiIsInR5...",
+      "login_user_id": "73bb9e3e-8070-4d7e-9141-1a427474d8b2"
+    },
+    "reference_mall": {
+      "code": "reference-mall",
+      "app_id": "5d1e9843-a7a5-56da-84a3-5bd8d2f01e92",
+      "app_name": "参考业务应用-订阅商城",
+      "app_type": "H5",
+      "tenant_code": "ref-mall",
+      "tenant_id": "5694e201-d98a-4ded-9814-0d40de05d117",
+      "username": "svc_refmall",
+      "user_id": "e4001209-b431-448b-8750-d7a26e4c7871",
+      "email": "svc_refmall@business.local",
+      "token_preview": "eyJhbGciOiJIUzI1NiIsInR5...",
+      "login_user_id": "e4001209-b431-448b-8750-d7a26e4c7871"
+    }
+  }
+}
