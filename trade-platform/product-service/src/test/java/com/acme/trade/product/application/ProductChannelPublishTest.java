@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,8 +30,10 @@ import org.springframework.web.client.ResponseErrorHandler;
 @ActiveProfiles("test")
 class ProductChannelPublishTest {
 
-    private static final String APP_ID = "c7b0e833-8206-55db-8c0f-93057db3415c";
-    private static final String TENANT_ID = "00000000-0000-0000-0000-000000000001";
+    // 类级随机身份：本类与其它 E2E 类共享同一个 H2 内存库（DB_CLOSE_DELAY=-1）且用例提交后不回滚，
+    // 使用独立 app/租户，避免 ProductCenterFlowTest 等残留的已发布渠道规则污染本类报价断言。
+    private static final String APP_ID = UUID.randomUUID().toString();
+    private static final String TENANT_ID = UUID.randomUUID().toString();
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
