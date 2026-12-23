@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eap.local/contracts/order/order-events-v1.schema.json",
+  "title": "Order Domain Events v1",
+  "description": "订单中心发布的领域事件正文（Envelope.data）。eventType 与 routing key：order.order.<eventType>。",
+  "$defs": {
+    "money": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "金额，最小货币单位（分）。"
+    },
+    "base": {
+      "type": "object",
+      "required": ["eventId", "occurredAt", "orderNo", "appId", "tenantId"],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "occurredAt": { "type": "string", "format": "date-time" },
+        "orderNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "OrderCreated": {
+      "title": "order.created",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["bizType", "currency", "totalAmount", "discountAmount", "payableAmount"],
+          "properties": {
+            "bizType": { "type": "string", "maxLength": 32 },
+            "bizOrderNo": { "type": ["string", "null"], "maxLength": 64 },
+            "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+            "totalAmount": { "$ref": "#/$defs/money" },
+            "discountAmount": { "$ref": "#/$defs/money" },
+            "payableAmount": { "$ref": "#/$defs/money" },
+            "expireAt": { "type": ["string", "null"], "format": "date-time" }
+          }
+        }
+      ]
+    },
+    "OrderCancelled": {
+      "title": "order.cancelled",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["reason"],
+          "properties": {
+            "reason": { "type": "string", "maxLength": 256 },
+            "operator": { "type": ["string", "null"], "maxLength": 64 }
+          }
+        }
+      ]
+    },
+    "OrderClosed": {
+      "title": "order.closed",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "properties": {
+            "reason": { "type": ["string", "null"], "maxLength": 256 },
+            "operator": { "type": ["string", "null"], "maxLength": 64 }
+          }
+        }
+      ]
+    },
+    "OrderCompensationRequested": {
+      "title": "order.compensation.requested",
+      "description": "安全网事件：已取消/关闭订单又收到支付成功，请求支付中心自动退款补偿。",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["paymentNo", "amount", "currency"],
+          "properties": {
+            "paymentNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "amount": { "$ref": "#/$defs/money" },
+            "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+            "reason": { "type": ["string", "null"], "maxLength": 256 }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/OrderCreated" },
+    { "$ref": "#/$defs/OrderCancelled" },
+    { "$ref": "#/$defs/OrderClosed" },
+    { "$ref": "#/$defs/OrderCompensationRequested" }
+  ]
+}

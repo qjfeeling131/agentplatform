@@ -16,6 +16,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -255,6 +256,42 @@ public class JdbcPaymentOrderRepository implements PaymentOrderRepository {
                 row.paymentNo(), row.orderNo(), row.appId(), row.tenantId(), row.merchantId(),
                 row.channelCode(), row.paymentMethod(), row.amount(), row.clientContext(), row.status(),
                 row.refundedAmount(), row.paidAt(), row.failReason(), row.createdAt(), row.updatedAt(), row.version()));
+    }
+
+    @Override
+    public int incrementRecoveryAttempts(String paymentNo, Instant now) {
+        jdbcTemplate.update("""
+                UPDATE payment_order
+                   SET recovery_attempts = recovery_attempts + 1,
+                       last_recovery_at = ?
+                 WHERE payment_no = ?
+                """, Timestamp.from(now), paymentNo);
+        Integer attempts = jdbcTemplate.queryForObject(
+                "SELECT recovery_attempts FROM payment_order WHERE payment_no = ?",
+                Integer.class, paymentNo);
+        return attempts == null ? 0 : attempts;
+    }
+
+    @Override
+    public List<RecoverySnapshot> listRecoverySnapshots(int limit) {
+        int normalized = Math.max(1, Math.min(limit, 500));
+        return jdbcTemplate.query("""
+                SELECT payment_no, order_no, app_id, tenant_id, status,
+                       recovery_attempts, last_recovery_at, updated_at
+                  FROM payment_order
+                 WHERE status IN ('PAYING', 'UNKNOWN')
+                 ORDER BY updated_at ASC
+                 LIMIT ?
+                """, (rs, rowNum) -> new RecoverySnapshot(
+                        rs.getString("payment_no"),
+                        rs.getString("order_no"),
+                        rs.getString("app_id"),
+                        rs.getString("tenant_id"),
+                        rs.getString("status"),
+                        rs.getInt("recovery_attempts"),
+                        JdbcTimes.toInstant(rs, "last_recovery_at"),
+                        JdbcTimes.toInstant(rs, "updated_at")),
+                normalized);
     }
 
     private void appendHistory(PaymentOrder order) {

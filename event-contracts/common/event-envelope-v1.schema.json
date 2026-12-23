@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eap.local/contracts/common/event-envelope-v1.schema.json",
+  "title": "Trade Event Envelope v1",
+  "description": "center platform V1.1 统一事件信封。MQ 与内部 HTTP 通道传输 Envelope；外部 Webhook body 仍为 data 内的原领域事件 JSON。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "eventVersion",
+    "source",
+    "aggregateType",
+    "aggregateId",
+    "occurredAt",
+    "data"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "全局唯一事件 Id，消费侧 (consumer_name,event_id) 幂等键。"
+    },
+    "eventType": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z]+\\.[a-z.]+$",
+      "description": "两段式领域事件类型，如 payment.succeeded、order.cancelled。"
+    },
+    "eventVersion": {
+      "type": "integer",
+      "const": 1,
+      "description": "事件契约版本。"
+    },
+    "source": {
+      "type": "string",
+      "enum": ["order-service", "payment-service", "product-service", "app-service"],
+      "description": "事件来源服务。"
+    },
+    "tenantId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "appId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "aggregateType": {
+      "type": "string",
+      "enum": ["ORDER", "PAYMENT", "REFUND", "PRODUCT"]
+    },
+    "aggregateId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "aggregateVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "同一聚合内单调递增版本，Outbox 顺序闸门依据。"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "领域事件发生时间（UTC ISO-8601）。"
+    },
+    "publishedAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "traceId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "correlationId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "causationId": {
+      "type": ["string", "null"],
+      "maxLength": 64
+    },
+    "data": {
+      "type": "object",
+      "description": "原领域事件正文（扁平 JSON 结构），具体约束见各域事件 Schema。"
+    }
+  }
+}

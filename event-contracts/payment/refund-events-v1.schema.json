@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eap.local/contracts/payment/refund-events-v1.schema.json",
+  "title": "Refund Domain Events v1",
+  "description": "支付中心发布的退款类领域事件正文（Envelope.data）。eventType 与 routing key：payment.refund.<eventType>。自动补偿退款单号固定 RFC-<paymentNo>。",
+  "$defs": {
+    "money": { "type": "integer", "minimum": 0 },
+    "base": {
+      "type": "object",
+      "required": ["eventId", "occurredAt", "refundNo", "paymentNo", "orderNo", "appId", "tenantId"],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "occurredAt": { "type": "string", "format": "date-time" },
+        "refundNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paymentNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "orderNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "RefundProcessing": {
+      "title": "refund.processing",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["currency", "refundAmount", "refundedTotalAmount"],
+          "properties": {
+            "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+            "refundAmount": { "$ref": "#/$defs/money" },
+            "refundedTotalAmount": { "$ref": "#/$defs/money" },
+            "requestedAt": { "type": ["string", "null"], "format": "date-time" }
+          }
+        }
+      ]
+    },
+    "RefundSucceeded": {
+      "title": "refund.succeeded",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["currency", "refundAmount", "refundedTotalAmount", "succeededAt"],
+          "properties": {
+            "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+            "refundAmount": { "$ref": "#/$defs/money" },
+            "refundedTotalAmount": { "$ref": "#/$defs/money" },
+            "succeededAt": { "type": "string", "format": "date-time" }
+          }
+        }
+      ]
+    },
+    "RefundFailed": {
+      "title": "refund.failed",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["reason"],
+          "properties": {
+            "reason": { "type": "string", "maxLength": 512 }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/RefundProcessing" },
+    { "$ref": "#/$defs/RefundSucceeded" },
+    { "$ref": "#/$defs/RefundFailed" }
+  ]
+}

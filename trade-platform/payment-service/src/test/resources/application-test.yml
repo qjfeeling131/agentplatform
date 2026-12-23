@@ -1,4 +1,8 @@
 spring:
+  autoconfigure:
+    exclude:
+      # 测试类路径引入了 spring-boot-starter-amqp，但上下文测试不连接 Broker
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
   datasource:
     url: jdbc:h2:mem:payment_center;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     driver-class-name: org.h2.Driver
@@ -18,8 +22,18 @@ trade:
     dispatch-interval-ms: 3600000
   outbox:
     relay-interval-ms: 3600000
+  events:
+    transport: http
+    mq:
+      enabled: false
+    outbox-table: payment_outbox_event
+    retry:
+      scheduler-enabled: false
+      scheduler-interval-ms: 3600000
   payment:
     credential-key: test-credential-key
+    recovery-interval-ms: 3600000
+    recovery-max-attempts: 20
     bootstrap:
       enabled: true
       merchant-id: MERCHANT_DEFAULT

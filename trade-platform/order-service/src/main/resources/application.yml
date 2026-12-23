@@ -46,12 +46,25 @@ trade:
   order:
     expiry-scan-interval-ms: 60000
     expiry-scan-batch: 200
+  # V1.1 事件总线：默认 HTTP 兼容通道；compose/生产通过环境变量切换 rabbitmq
+  events:
+    transport: ${TRADE_EVENTS_TRANSPORT:http}
+    mq:
+      enabled: ${TRADE_EVENTS_MQ_ENABLED:false}
+    outbox-table: order_outbox_event
+    ordering-enabled: true
+    claim-batch-size: 100
+    lock-stale-seconds: 120
+    retry:
+      scheduler-enabled: true
+      scheduler-interval-ms: 5000
+      max-attempts: 16
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       probes:

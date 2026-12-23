@@ -73,4 +73,31 @@ public interface PaymentOrderRepository {
      * 后台分页查询总数，条件与 {@link #search} 完全一致。
      */
     long countSearch(PaymentSearchFilter filter);
+
+    /**
+     * 运维：主动查单恢复轮次快照（PAYING/UNKNOWN 支付单及其连续查单计数）。
+     */
+    record RecoverySnapshot(String paymentNo,
+                            String orderNo,
+                            String appId,
+                            String tenantId,
+                            String status,
+                            int recoveryAttempts,
+                            Instant lastRecoveryAt,
+                            Instant updatedAt) {
+    }
+
+    /**
+     * 运维：累加一次主动查单轮次并返回最新计数；内存假件可使用默认空实现。
+     */
+    default int incrementRecoveryAttempts(String paymentNo, Instant now) {
+        return 0;
+    }
+
+    /**
+     * 运维：列出仍处于 PAYING/UNKNOWN 的支付单恢复快照，按更新时间升序。
+     */
+    default List<RecoverySnapshot> listRecoverySnapshots(int limit) {
+        return List.of();
+    }
 }

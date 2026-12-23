@@ -65,6 +65,23 @@ services:
       timeout: 3s
       retries: 20
 
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: trade
+      RABBITMQ_DEFAULT_PASS: trade_dev_pwd
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
   app-service:
     build:
       context: .
@@ -92,10 +109,19 @@ services:
       ORDER_DB_PASSWORD: order_center
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+      TRADE_EVENTS_MQ_ENABLED: "true"
+      TRADE_EVENTS_TRANSPORT: rabbitmq
+      TRADE_EVENTS_RETRY_MAX_ATTEMPTS: "3"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: trade
+      SPRING_RABBITMQ_PASSWORD: trade_dev_pwd
     ports:
       - "127.0.0.1:8081:8081"
     depends_on:
       order-db:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
   payment-service:
@@ -111,6 +137,13 @@ services:
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
       TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
+      TRADE_EVENTS_MQ_ENABLED: "true"
+      TRADE_EVENTS_TRANSPORT: rabbitmq
+      TRADE_EVENTS_RETRY_MAX_ATTEMPTS: "3"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: trade
+      SPRING_RABBITMQ_PASSWORD: trade_dev_pwd
     ports:
       - "127.0.0.1:8082:8082"
     depends_on:
@@ -118,6 +151,8 @@ services:
         condition: service_healthy
       order-service:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
 
   product-service:
     build:
@@ -140,3 +175,4 @@ volumes:
   order-db-data:
   payment-db-data:
   product-db-data:
+  rabbitmq-data:

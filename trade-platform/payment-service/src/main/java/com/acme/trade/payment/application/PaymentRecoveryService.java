@@ -7,6 +7,8 @@ import com.acme.trade.payment.domain.port.MerchantRoute;
 import com.acme.trade.payment.domain.port.MerchantRouteResolver;
 import com.acme.trade.payment.domain.port.PaymentChannelPort;
 import com.acme.trade.payment.domain.port.PaymentOrderRepository;
+import com.acme.trade.shared.error.BusinessException;
+import com.acme.trade.shared.error.TradeErrorCode;
 import com.acme.trade.shared.id.IdGenerator;
 import com.acme.trade.shared.outbox.OutboxEventAppender;
 import org.slf4j.Logger;
@@ -46,6 +48,13 @@ public class PaymentRecoveryService {
     private final int batchSize;
     private final TransactionTemplate transactionTemplate;
     private final Map<String, PaymentChannelPort> channels;
+
+    /**
+     * 连续查单未决的升级阈值：达到后打 ERROR 运维告警并保留原状态，绝不做假失败。
+     * 字段注入以保留既有 9 参构造器与单元测试；非 Spring 环境默认 0 表示不启用升级判断。
+     */
+    @Value("${trade.payment.recovery-max-attempts:20}")
+    private int recoveryMaxAttempts;
 
     public PaymentRecoveryService(
             PaymentOrderRepository paymentOrderRepository,
@@ -90,12 +99,7 @@ public class PaymentRecoveryService {
                     payment.paymentNo(), payment.channelCode());
             return;
         }
-        MerchantRoute route = merchantRouteResolver.resolveByMerchant(payment.merchantId(), payment.channelCode());
-        ChannelPayRequest query = new ChannelPayRequest(
-                payment.paymentNo(), null, payment.orderNo(), payment.merchantId(), payment.channelCode(),
-                payment.paymentMethod(), payment.amount().currency(), payment.amount().amount(),
-                payment.clientContext());
-        ChannelPayResult result = channel.queryPayment(query, route.credentials());
+        ChannelPayResult result = queryChannelOnce(payment, channel);
 
         switch (result.status()) {
             case SUCCESS -> {
@@ -112,8 +116,41 @@ public class PaymentRecoveryService {
                 outboxAppender.appendAll(payment.pullEvents());
                 log.warn("主动查询确认支付失败 paymentNo={}", payment.paymentNo());
             }
-            case PENDING, UNKNOWN ->
-                    log.debug("支付结果仍未定，保留 UNKNOWN 待下轮核对 paymentNo={}", payment.paymentNo());
+            case PENDING, UNKNOWN -> {
+                int attempts = paymentOrderRepository.incrementRecoveryAttempts(payment.paymentNo(), now);
+                if (recoveryMaxAttempts > 0 && attempts >= recoveryMaxAttempts) {
+                    // 升级但不改判状态：资金状态仍以渠道/对账为准，避免误判引发错误退款或关单。
+                    log.error("RECOVERY_ESCALATED 支付单连续查单未决达到阈值，转人工/对账处理 "
+                                    + "paymentNo={} status={} attempts={} threshold={}",
+                            payment.paymentNo(), payment.status(), attempts, recoveryMaxAttempts);
+                } else {
+                    log.debug("支付结果仍未定，保留 {} 待下轮核对 paymentNo={} attempts={}",
+                            payment.status(), payment.paymentNo(), attempts);
+                }
+            }
         }
+    }
+
+    /**
+     * 供订单取消/关闭竞争处理器在同一业务事务内对 PAYING/UNKNOWN 支付单做一次实时查单。
+     * 与定时恢复共用相同的渠道查询构造，避免两条链路语义漂移。
+     */
+    public ChannelPayResult queryChannelOnce(PaymentOrder payment) {
+        PaymentChannelPort channel = channels.get(payment.channelCode());
+        if (channel == null) {
+            throw new BusinessException(TradeErrorCode.PAYMENT_CHANNEL_UNSUPPORTED,
+                    "支付单渠道未接入，无法实时查单 paymentNo=" + payment.paymentNo()
+                            + " channel=" + payment.channelCode());
+        }
+        return queryChannelOnce(payment, channel);
+    }
+
+    private ChannelPayResult queryChannelOnce(PaymentOrder payment, PaymentChannelPort channel) {
+        MerchantRoute route = merchantRouteResolver.resolveByMerchant(payment.merchantId(), payment.channelCode());
+        ChannelPayRequest query = new ChannelPayRequest(
+                payment.paymentNo(), null, payment.orderNo(), payment.merchantId(), payment.channelCode(),
+                payment.paymentMethod(), payment.amount().currency(), payment.amount().amount(),
+                payment.clientContext());
+        return channel.queryPayment(query, route.credentials());
     }
 }

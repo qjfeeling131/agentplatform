@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eap.local/contracts/payment/payment-events-v1.schema.json",
+  "title": "Payment Domain Events v1",
+  "description": "支付中心发布的支付类领域事件正文（Envelope.data）。eventType 与 routing key：payment.payment.<eventType>。",
+  "$defs": {
+    "money": { "type": "integer", "minimum": 0 },
+    "base": {
+      "type": "object",
+      "required": ["eventId", "occurredAt", "paymentNo", "orderNo", "appId", "tenantId"],
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "occurredAt": { "type": "string", "format": "date-time" },
+        "paymentNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "orderNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "appId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "PaymentCreated": {
+      "title": "payment.created",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["currency", "amount"],
+          "properties": {
+            "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+            "amount": { "$ref": "#/$defs/money" }
+          }
+        }
+      ]
+    },
+    "PaymentSucceeded": {
+      "title": "payment.succeeded",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["currency", "amount", "paidAt"],
+          "properties": {
+            "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+            "amount": { "$ref": "#/$defs/money" },
+            "paidAt": { "type": "string", "format": "date-time" }
+          }
+        }
+      ]
+    },
+    "PaymentFailed": {
+      "title": "payment.failed",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["reason"],
+          "properties": {
+            "reason": { "type": "string", "maxLength": 512 }
+          }
+        }
+      ]
+    },
+    "PaymentClosed": {
+      "title": "payment.closed",
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "properties": {
+            "reason": { "type": ["string", "null"], "maxLength": 512 }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/$defs/PaymentCreated" },
+    { "$ref": "#/$defs/PaymentSucceeded" },
+    { "$ref": "#/$defs/PaymentFailed" },
+    { "$ref": "#/$defs/PaymentClosed" }
+  ]
+}

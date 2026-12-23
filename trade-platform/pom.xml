@@ -20,6 +20,7 @@
 
     <modules>
         <module>trade-shared</module>
+        <module>trade-event-spring</module>
         <module>app-service</module>
         <module>order-service</module>
         <module>payment-service</module>
@@ -39,6 +40,11 @@
             <dependency>
                 <groupId>com.acme.trade</groupId>
                 <artifactId>trade-shared</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.acme.trade</groupId>
+                <artifactId>trade-event-spring</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

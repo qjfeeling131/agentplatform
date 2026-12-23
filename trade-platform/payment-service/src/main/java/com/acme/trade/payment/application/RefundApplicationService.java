@@ -49,7 +49,9 @@ public class RefundApplicationService {
     private static final Logger log = LoggerFactory.getLogger(RefundApplicationService.class);
 
     private static final String SCOPE_CREATE = "REFUND_CREATE";
+    private static final String SCOPE_AUTO_COMPENSATION = "AUTO_REFUND";
     private static final String REFUND_NO_PREFIX = "REF";
+    private static final String AUTO_REFUND_NO_PREFIX = "RFC";
     private static final String EVENT_ID_PREFIX = "EVT";
 
     private final PaymentOrderRepository paymentOrderRepository;
@@ -182,6 +184,118 @@ public class RefundApplicationService {
     @Transactional(readOnly = true)
     public RefundView getRefund(AppContext context, String refundNo) {
         return RefundView.from(requireRefund(context, refundNo));
+    }
+
+    /**
+     * 取消/支付竞争自动补偿退款（V1.1）：对同一支付单的多个触发源（order.cancelled/closed、
+     * order.compensation.requested）收敛为<b>同一笔确定性全额退款</b>。
+     *
+     * <p>三重防重：</p>
+     * <ol>
+     *   <li>消费侧 inbox 唯一键 (consumer_name, event_id) 拦截同一事件重复投递；</li>
+     *   <li>AUTO_REFUND 幂等作用域以 paymentNo 为键，让不同事件类型的触发收敛到同一资源；</li>
+     *   <li>确定性退款单号 {@code RFC-<paymentNo>} 的唯一约束 + 支付单可退余额状态机兜底。</li>
+     * </ol>
+     */
+    @Transactional
+    public RefundView createAutoCompensationRefund(AppContext context, String paymentNo, String reason) {
+        Instant now = clock.instant();
+        // 稳定摘要只与支付单绑定：不同触发事件携带的 reason 文案不同也必须命中同一幂等记录。
+        String stableRequestHash = Hashing.sha256Hex(SCOPE_AUTO_COMPENSATION + "|" + paymentNo);
+
+        Optional<IdempotencyRecord> existing = idempotencyStore.find(
+                SCOPE_AUTO_COMPENSATION, context.appId(), context.tenantId(), paymentNo);
+        if (existing.isPresent()) {
+            return RefundView.from(requireRefund(context, existing.get().resourceNo()));
+        }
+
+        // 行锁串行化同一支付单的并发补偿与人工退款。
+        PaymentOrder payment = paymentOrderRepository
+                .lockByPaymentNo(context.appId(), context.tenantId(), paymentNo)
+                .orElseThrow(() -> new BusinessException(TradeErrorCode.PAYMENT_NOT_FOUND,
+                        "自动补偿失败，支付单不存在: " + paymentNo));
+
+        if (payment.status() != PaymentStatus.SUCCEEDED) {
+            throw new BusinessException(TradeErrorCode.REFUND_STATE_CONFLICT,
+                    "支付单当前状态 " + payment.status() + " 不允许自动补偿退款: " + paymentNo);
+        }
+
+        String deterministicRefundNo = AUTO_REFUND_NO_PREFIX + "-" + paymentNo;
+        Optional<RefundOrder> deterministic = refundOrderRepository.findByRefundNo(
+                context.appId(), context.tenantId(), deterministicRefundNo);
+        if (deterministic.isPresent()) {
+            // RFC 单号已存在（例如幂等记录缺失的重入）：补记幂等台账后直接返回，绝不建第二笔。
+            idempotencyStore.save(new IdempotencyRecord(SCOPE_AUTO_COMPENSATION, context.appId(),
+                    context.tenantId(), paymentNo, stableRequestHash, deterministicRefundNo, now));
+            return RefundView.from(deterministic.get());
+        }
+
+        Money refundAmount = payment.refundableAmount();
+        if (!refundAmount.isPositive()) {
+            throw new BusinessException(TradeErrorCode.REFUND_AMOUNT_EXCEEDED,
+                    "支付单已无可用退款金额，无需自动补偿: " + paymentNo);
+        }
+        String safeReason = (reason == null || reason.isBlank())
+                ? "订单取消/关闭与支付成功竞争，系统自动全额退款"
+                : reason;
+
+        CreateRefundSpec spec = new CreateRefundSpec(
+                deterministicRefundNo,
+                payment.paymentNo(),
+                payment.orderNo(),
+                context.appId(),
+                context.tenantId(),
+                payment.merchantId(),
+                payment.channelCode(),
+                refundAmount,
+                safeReason);
+
+        RefundOrder refund = RefundOrder.create(spec, now);
+        refundOrderRepository.insert(refund);
+        idempotencyStore.save(new IdempotencyRecord(SCOPE_AUTO_COMPENSATION, context.appId(),
+                context.tenantId(), paymentNo, stableRequestHash, refund.refundNo(), now));
+
+        refund.markProcessing(now, idGenerator.next(EVENT_ID_PREFIX));
+
+        PaymentChannelPort channel = requireChannel(payment.channelCode());
+        MerchantRoute route = merchantRouteResolver.resolveByMerchant(payment.merchantId(), payment.channelCode());
+        String channelTradeNo = paymentAttemptRepository.findLatestByPaymentNo(payment.paymentNo())
+                .map(PaymentAttempt::channelTradeNo)
+                .orElse(null);
+
+        ChannelRefundResult result = channel.refund(new ChannelRefundRequest(
+                refund.refundNo(),
+                payment.paymentNo(),
+                channelTradeNo,
+                payment.merchantId(),
+                payment.channelCode(),
+                refundAmount.currency(),
+                refundAmount.amount(),
+                safeReason), route.credentials());
+
+        switch (result.status()) {
+            case SUCCESS -> {
+                payment.markRefunded(refundAmount, now);
+                paymentOrderRepository.update(payment);
+                outboxAppender.appendAll(payment.pullEvents());
+                refund.succeed(result.channelRefundNo(), payment.refundedAmount(), now,
+                        idGenerator.next(EVENT_ID_PREFIX));
+                log.info("竞争自动补偿退款成功 refundNo={} paymentNo={} amount={}",
+                        refund.refundNo(), payment.paymentNo(), refundAmount.amount());
+            }
+            case FAILED -> {
+                refund.fail(result.errorMessage(), now, idGenerator.next(EVENT_ID_PREFIX));
+                log.warn("竞争自动补偿退款失败 refundNo={} code={} message={}",
+                        refund.refundNo(), result.errorCode(), result.errorMessage());
+            }
+            case PENDING, UNKNOWN -> log.warn("竞争自动补偿退款结果未定，等待渠道回调或对账 refundNo={} status={}",
+                    refund.refundNo(), result.status());
+        }
+
+        refundOrderRepository.update(refund);
+        outboxAppender.appendAll(refund.pullEvents());
+
+        return RefundView.from(refund);
     }
 
     /**

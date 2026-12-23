@@ -63,6 +63,28 @@ services:
       retries: 20
       start_period: 10s
 
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: eap-rabbitmq-1
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: trade
+      RABBITMQ_DEFAULT_PASS: trade_dev_pwd
+    ports:
+      # 仅绑定宿主回环：AMQP 与管理台均不对外暴露
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - eap
+
   iam:
     <<: *backend
     command: ["python", "-m", "uvicorn", "services.iam.main:app", "--host", "0.0.0.0", "--port", "5201"]
@@ -239,10 +261,20 @@ services:
       ORDER_DB_PASSWORD: order_center
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
+      # V1.1 事件总线：RabbitMQ Quorum + Outbox/Inbox/Retry/DLQ
+      TRADE_EVENTS_MQ_ENABLED: "true"
+      TRADE_EVENTS_TRANSPORT: rabbitmq
+      TRADE_EVENTS_RETRY_MAX_ATTEMPTS: "3"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: trade
+      SPRING_RABBITMQ_PASSWORD: trade_dev_pwd
     ports:
       - "127.0.0.1:18081:8081"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - eap
@@ -269,6 +301,14 @@ services:
       ALIPAY_GATEWAY: ${ALIPAY_GATEWAY:-https://openapi.alipay.com/gateway.do}
       ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
       TRADE_ALIPAY_DEFAULT_MERCHANT_ID: ${TRADE_ALIPAY_DEFAULT_MERCHANT_ID:-MERCHANT_DEFAULT}
+      # V1.1 事件总线：RabbitMQ Quorum + Outbox/Inbox/Retry/DLQ
+      TRADE_EVENTS_MQ_ENABLED: "true"
+      TRADE_EVENTS_TRANSPORT: rabbitmq
+      TRADE_EVENTS_RETRY_MAX_ATTEMPTS: "3"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: trade
+      SPRING_RABBITMQ_PASSWORD: trade_dev_pwd
     ports:
       - "127.0.0.1:18082:8082"
     depends_on:
@@ -276,6 +316,8 @@ services:
         condition: service_healthy
       order-service:
         condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - eap
 
@@ -371,3 +413,4 @@ volumes:
   postgres-data:
   file-data:
   prometheus-data:
+  rabbitmq-data:

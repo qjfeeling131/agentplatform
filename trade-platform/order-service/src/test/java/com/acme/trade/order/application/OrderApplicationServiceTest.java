@@ -144,6 +144,34 @@ class OrderApplicationServiceTest {
     }
 
     @Test
+    void latePaymentCreatedOnCancelledOrderShouldBeIgnoredAsBusinessRejection() {
+        OrderView created = applicationService.createOrder(CONTEXT, newCommand("SUB-RACE"), "IDEM-RACE-1");
+        applicationService.cancelOrder(CONTEXT,
+                new CancelOrderCommand(created.orderNo(), "用户先取消", "USER"));
+        int outboxAfterCancel = outboxStore.messages().size();
+
+        String payload = """
+                {"paymentNo":"PAY-RACE-1","orderNo":"%s","appId":"APP1","tenantId":"T1",
+                 "currency":"CNY","amount":10000,"occurredAt":"2026-01-01T00:00:01Z"}
+                """.formatted(created.orderNo());
+
+        // V1.1 §5.1：订单已取消时 payment.created 属业务拒绝，必须正常收敛（首消费返回 true），
+        // 而不是抛出 ORDER_STATE_CONFLICT 进入重试/DLQ。
+        boolean firstTime = eventHandler.handle("EVT-PC-RACE-1", "payment.created", payload);
+        assertThat(firstTime).isTrue();
+
+        OrderView after = applicationService.getOrder(CONTEXT, created.orderNo());
+        assertThat(after.status()).isEqualTo(OrderStatus.CANCELLED.name());
+        // 跳过状态机：不得追加 PAYING 相关领域事件
+        assertThat(outboxStore.messages()).hasSize(outboxAfterCancel);
+
+        // 同 eventId 重投被消费台账幂等拦截，订单状态保持不变
+        assertThat(eventHandler.handle("EVT-PC-RACE-1", "payment.created", payload)).isFalse();
+        assertThat(applicationService.getOrder(CONTEXT, created.orderNo()).status())
+                .isEqualTo(OrderStatus.CANCELLED.name());
+    }
+
+    @Test
     void refundSucceededEventShouldUpdateOrderAndRefundView() {
         OrderView created = applicationService.createOrder(CONTEXT, newCommand("SUB1"), "IDEM-1");
         eventHandler.handle("EVT-PAY-1", "payment.succeeded", """
