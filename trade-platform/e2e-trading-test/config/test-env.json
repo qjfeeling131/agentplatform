@@ -1,0 +1,50 @@
+{
+  "env_name": "local-docker-eap",
+  "gateway": "http://localhost:3000",
+  "order_direct": "http://localhost:18081",
+  "payment_direct": "http://localhost:18082",
+  "product_direct": "http://localhost:18083",
+  "postgres_container": "eap-postgres-1",
+  "rabbit_container": "eap-rabbitmq-1",
+  "order_container": "order-service",
+  "payment_container": "payment-service",
+  "internal_secret": "dev-internal-secret-change-me",
+  "mock_sign_secret": "dev-mock-sign-secret",
+  "identity_secret_note": "MOCK 渠道 HMAC 密钥来自 PaymentChannelBootstrapper 种子：dev-mock-sign-secret；内部事件 HMAC 密钥来自 TRADE_INTERNAL_SECRET",
+  "identities": {
+    "admin": {
+      "label": "平台管理员 / admin-console 应用（通配商户 MERCHANT_DEFAULT）",
+      "username": "admin",
+      "password": "eap123456",
+      "app_id": "c7b0e833-8206-55db-8c0f-93057db3415c",
+      "tenant_id": null
+    },
+    "app_a": {
+      "label": "商户A 业务应用 wemini 外卖站点（svc_wemini）",
+      "username": "svc_wemini",
+      "password": "eap123456",
+      "app_id": "063d18f3-1b80-5342-a301-fc2a4bebb266",
+      "tenant_id": "c842432c-f489-4c7c-9bcb-355fde5af6bf"
+    },
+    "app_b": {
+      "label": "商户B 业务应用 reference-mall（svc_refmall）",
+      "username": "svc_refmall",
+      "password": "eap123456",
+      "app_id": "5d1e9843-a7a5-56da-84a3-5bd8d2f01e92",
+      "tenant_id": "5694e201-d98a-4ded-9814-0d40de05d117"
+    }
+  },
+  "timeouts": {
+    "http": 25,
+    "order_paid_seconds": 35,
+    "refund_seconds": 30,
+    "dlq_dead_seconds": 115,
+    "chaos_recover_seconds": 120,
+    "recovery_job_seconds": 110
+  },
+  "chaos": {
+    "enable_mq_outage": true,
+    "enable_service_restart": true,
+    "note": "故障演练会短暂 docker stop/start rabbitmq 与 restart 交易容器；均在 try/finally 中保证恢复"
+  }
+}
