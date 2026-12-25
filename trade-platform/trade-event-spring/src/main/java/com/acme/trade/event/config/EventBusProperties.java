@@ -20,6 +20,14 @@ public class EventBusProperties {
     /** 同聚合顺序闸门：同 aggregate 前序版本未派发时不返回后续版本。 */
     private boolean orderingEnabled = true;
 
+    /**
+     * 消费侧 inbox 乱序版本闸门（EVT-011）：同一 (consumer,aggregateId) 已存在更高
+     * PROCESSED 的 aggregate_version 时，后到的低版本消息在业务 Handler 之前拒绝并转入
+     * 重试/DLQ。默认 true；置为 false 时完全保持旧的 (consumer,eventId) 幂等行为。
+     * 配置键：{@code trade.events.version-order-check-enabled}。
+     */
+    private boolean versionOrderCheckEnabled = true;
+
     /** Outbox 抢占单批条数。 */
     private int claimBatchSize = 100;
 
@@ -55,6 +63,10 @@ public class EventBusProperties {
     public void setTransport(String transport) { this.transport = transport; }
     public boolean isOrderingEnabled() { return orderingEnabled; }
     public void setOrderingEnabled(boolean orderingEnabled) { this.orderingEnabled = orderingEnabled; }
+    public boolean isVersionOrderCheckEnabled() { return versionOrderCheckEnabled; }
+    public void setVersionOrderCheckEnabled(boolean versionOrderCheckEnabled) {
+        this.versionOrderCheckEnabled = versionOrderCheckEnabled;
+    }
     public int getClaimBatchSize() { return claimBatchSize; }
     public void setClaimBatchSize(int claimBatchSize) { this.claimBatchSize = claimBatchSize; }
     public int getLockStaleSeconds() { return lockStaleSeconds; }

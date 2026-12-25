@@ -138,6 +138,33 @@ public class JdbcRefundOrderRepository implements RefundOrderRepository {
         return count == null ? 0L : count;
     }
 
+    @Override
+    public List<RefundOrder> listStuckBefore(Instant cutoff, int limit) {
+        // 退款在渠道侧的在途状态为 PROCESSING；CREATED 是渠道调用前的极短瞬态，一并纳入兜底。
+        // updated_at 由状态机每次迁移刷新；e2e 构造的旧种子数据可显式把 updated_at 置为过去。
+        return jdbcTemplate.query(SELECT + """
+                         WHERE status IN ('PROCESSING', 'CREATED') AND updated_at < ?
+                         ORDER BY updated_at, id
+                         LIMIT ?
+                        """,
+                        this::mapRow, JdbcTimes.toTimestamp(cutoff), limit)
+                .stream().map(this::toAggregate).toList();
+    }
+
+    @Override
+    public int incrementRecoveryAttempts(String refundNo, Instant now) {
+        jdbcTemplate.update("""
+                UPDATE refund_order
+                   SET recovery_attempts = recovery_attempts + 1,
+                       last_recovery_at = ?
+                 WHERE refund_no = ?
+                """, JdbcTimes.toTimestamp(now), refundNo);
+        Integer attempts = jdbcTemplate.queryForObject(
+                "SELECT recovery_attempts FROM refund_order WHERE refund_no = ?",
+                Integer.class, refundNo);
+        return attempts == null ? 0 : attempts;
+    }
+
     /**
      * 构造强制 app_id + tenant_id 隔离的动态查询条件，时间过滤 requested_at。
      */

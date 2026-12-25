@@ -15,6 +15,7 @@ import com.acme.trade.order.domain.model.TradeOrder;
 import com.acme.trade.order.domain.port.OrderRefundViewRepository;
 import com.acme.trade.order.domain.port.OrderRepository;
 import com.acme.trade.order.domain.port.OrderRepository.OrderSearchFilter;
+import com.acme.trade.order.domain.port.ProductCatalogVerifier;
 import com.acme.trade.shared.context.AppContext;
 import com.acme.trade.shared.error.BusinessException;
 import com.acme.trade.shared.error.DuplicateResourceException;
@@ -28,6 +29,7 @@ import com.acme.trade.shared.outbox.OutboxEventAppender;
 import com.acme.trade.shared.util.Hashing;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +57,11 @@ public class OrderApplicationService {
     private final OutboxEventAppender outboxAppender;
     private final IdGenerator idGenerator;
     private final Clock clock;
+    /**
+     * 商品中心目录核验端口；仅 catalogVerification.enabled=true 的订单使用。
+     * 历史 6 参构造（单元测试）下为 null，未显式启用核验的订单行为与此前完全一致。
+     */
+    private final ProductCatalogVerifier catalogVerifier;
 
     public OrderApplicationService(
             OrderRepository orderRepository,
@@ -63,12 +70,26 @@ public class OrderApplicationService {
             OutboxEventAppender outboxAppender,
             IdGenerator idGenerator,
             Clock clock) {
+        this(orderRepository, refundViewRepository, idempotencyStore, outboxAppender,
+                idGenerator, clock, null);
+    }
+
+    @Autowired
+    public OrderApplicationService(
+            OrderRepository orderRepository,
+            OrderRefundViewRepository refundViewRepository,
+            IdempotencyStore idempotencyStore,
+            OutboxEventAppender outboxAppender,
+            IdGenerator idGenerator,
+            Clock clock,
+            ProductCatalogVerifier catalogVerifier) {
         this.orderRepository = orderRepository;
         this.refundViewRepository = refundViewRepository;
         this.idempotencyStore = idempotencyStore;
         this.outboxAppender = outboxAppender;
         this.idGenerator = idGenerator;
         this.clock = clock;
+        this.catalogVerifier = catalogVerifier;
     }
 
     /**
@@ -94,6 +115,11 @@ public class OrderApplicationService {
         }
 
         TradeOrder order = TradeOrder.create(toSpec(context, command), now, idGenerator.next(EVENT_ID_PREFIX));
+
+        // 仅目录商品订单（catalogVerification.enabled=true）调用商品中心强校验；
+        // 普通 AGENT_SERVICE 自由行项目完全不进入该路径，历史下单/退款链路不受影响。
+        verifyCatalogBeforeCreate(context, command);
+
         try {
             orderRepository.insert(order);
             idempotencyStore.save(new IdempotencyRecord(
@@ -241,6 +267,38 @@ public class OrderApplicationService {
     private TradeOrder requireOrder(AppContext context, String orderNo) {
         return orderRepository.findByOrderNo(context.appId(), context.tenantId(), orderNo)
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.ORDER_NOT_FOUND, "订单不存在: " + orderNo));
+    }
+
+    /**
+     * 显式目录核价订单的下单前强校验。未启用时直接返回；启用但核验端口缺失时 fail-closed。
+     * 商品中心返回的业务错误（SKU 不存在/状态非法/未授权/金额不一致等）原样透传错误码。
+     */
+    private void verifyCatalogBeforeCreate(AppContext context, CreateOrderCommand command) {
+        CreateOrderCommand.CatalogVerification verification = command.catalogVerification();
+        if (verification == null || !verification.isEnabled()) {
+            return;
+        }
+        if (catalogVerifier == null) {
+            log.error("目录核价已启用但 ProductCatalogVerifier 未装配，拒绝下单 bizOrderNo={}",
+                    command.bizOrderNo());
+            throw new BusinessException(TradeErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "商品目录核验器未配置，无法执行下单前校验");
+        }
+        List<ProductCatalogVerifier.VerifyItem> items = command.items().stream()
+                .map(item -> new ProductCatalogVerifier.VerifyItem(
+                        // 明细未显式传 skuId 时，兼容以 bizItemId 作为 SKU 引用（P-006/P-008 旧调用形态）。
+                        item.skuId() != null && !item.skuId().isBlank() ? item.skuId() : item.bizItemId(),
+                        item.productId(),
+                        item.quantity(),
+                        item.unitAmount(),
+                        item.totalAmount()))
+                .toList();
+        ProductCatalogVerifier.VerifyResult result = catalogVerifier.verify(
+                context,
+                new ProductCatalogVerifier.VerifyQuery(
+                        verification.channelCode(), verification.quoteId(), items));
+        log.info("商品中心目录核价通过 bizOrderNo={} items={} currency={}",
+                command.bizOrderNo(), result.itemCount(), result.currency());
     }
 
     private CreateOrderSpec toSpec(AppContext context, CreateOrderCommand command) {

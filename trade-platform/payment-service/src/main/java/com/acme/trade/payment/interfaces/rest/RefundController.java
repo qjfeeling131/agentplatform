@@ -1,6 +1,7 @@
 package com.acme.trade.payment.interfaces.rest;
 
 import com.acme.trade.payment.application.RefundApplicationService;
+import com.acme.trade.payment.application.RefundRecoveryService;
 import com.acme.trade.payment.application.view.PageView;
 import com.acme.trade.payment.application.view.RefundView;
 import com.acme.trade.payment.interfaces.rest.dto.CreateRefundRequest;
@@ -34,11 +35,14 @@ public class RefundController {
     private static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
 
     private final RefundApplicationService refundApplicationService;
+    private final RefundRecoveryService refundRecoveryService;
     private final RequestContextResolver contextResolver;
 
     public RefundController(RefundApplicationService refundApplicationService,
+                            RefundRecoveryService refundRecoveryService,
                             RequestContextResolver contextResolver) {
         this.refundApplicationService = refundApplicationService;
+        this.refundRecoveryService = refundRecoveryService;
         this.contextResolver = contextResolver;
     }
 
@@ -79,6 +83,17 @@ public class RefundController {
         String status = refundApplicationService.getRefundStatus(
                 contextResolver.resolve(httpRequest), refundNo);
         return Map.of("refundNo", refundNo, "status", status);
+    }
+
+    /**
+     * REF-006 运维端点：同步执行一轮卡住退款单的主动查单补偿。
+     * 完整路径 {@code POST /api/v1/refunds/operations/recover}，沿用网关注入上下文头校验，
+     * 与 {@code GET /api/v1/refunds/{refundNo}} 方法/段数均不同，不存在路由冲突。
+     */
+    @PostMapping("/operations/recover")
+    public RefundRecoveryService.RecoverReport recoverStuckRefunds(HttpServletRequest httpRequest) {
+        contextResolver.resolve(httpRequest);
+        return refundRecoveryService.recoverOnce();
     }
 
     private String requireIdempotencyKey(String idempotencyKey) {

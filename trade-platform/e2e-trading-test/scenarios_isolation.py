@@ -7,7 +7,7 @@
 """
 from __future__ import annotations
 
-from e2e_lib import PASS, FAIL, GAP
+from e2e_lib import PASS, FAIL
 from e2e_flows import (
     run_case, paid_bundle, create_refund, create_order, cancel_order,
     get_order, sql_payment, callback_payload, send_callback,
@@ -177,7 +177,7 @@ def run_isolation(ctx, rec, cfg):
 
     run_case(rec, "REF-010", ref010)
 
-    # ---- PAY-015 未知商户回调拒绝 + 跨商户归属校验缺口探测 ----
+    # ---- PAY-015 未知商户回调拒绝 + 跨商户商户归属强校验回归 ----
     def pay015(cr):
         # 1) 未知 merchantId 必须被路由拒绝
         o, p, _ = _new_order_payment(ctx, "app_a", tag="pay015u")
@@ -209,9 +209,9 @@ def run_isolation(ctx, rec, cfg):
             # 安全预期：支付单商户与回调商户不一致时必须拒绝。
             if 200 <= cross_status < 300 and cross_pay_status == "SUCCEEDED":
                 cr.check("回调商户与支付单商户一致性校验", False,
-                         "跨商户回调被接受并推进了他商户支付单：回调仅按报文 merchantId 验签，"
-                         "未比对 payment_order.merchant_id 归属（共享密钥时可跨商户伪造成功）")
-                cr.finish(GAP, "PAY-015 商户归属缺口：缺少支付单-回调商户绑定一致性校验（未知商户拒绝已生效）")
+                         "跨商户回调被接受并推进了他商户支付单：商户归属强校验未生效，"
+                         "payment_order.merchant_id 与回调 merchantId 不一致仍放行（共享密钥时可跨商户伪造成功）")
+                cr.finish(FAIL, "PAY-015 跨商户回调未被商户归属强校验拦截，支付单被非法推进")
             else:
                 cr.check("跨商户回调被拒绝或未推进支付单", cross_status >= 400 or cross_pay_status != "SUCCEEDED",
                          f"http={cross_status} payStatus={cross_pay_status} body={cross_body}")

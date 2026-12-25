@@ -55,4 +55,12 @@ public class MockChannelAdapter extends AbstractHmacChannelAdapter {
         credential.put("currency", request.currency());
         return ChannelPayResult.success("MOCK" + request.paymentNo(), toJson(credential));
     }
+
+    @Override
+    public ChannelRefundResult queryRefund(ChannelRefundRequest request, Map<String, String> credentials) {
+        // REF-006：Mock 渠道的退款在渠道侧必然成功。对系统中存在的 MOCK 退款单（refundNo 为准）
+        // 返回确定性 SUCCESS 与 MOCKR 前缀渠道退款号，保证补偿任务可把 PROCESSING 收敛到 SUCCEEDED，
+        // 绝不返回会被误判为 FAILED 的结果。
+        return ChannelRefundResult.success("MOCKR" + request.refundNo());
+    }
 }

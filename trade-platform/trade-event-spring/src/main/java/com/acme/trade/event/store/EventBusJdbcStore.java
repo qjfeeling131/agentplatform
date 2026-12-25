@@ -107,6 +107,23 @@ public class EventBusJdbcStore {
         return count == null ? 0L : count;
     }
 
+    /**
+     * 版本顺序闸门（EVT-011）：查询某消费者下指定聚合已 <b>PROCESSED</b> 事件的最大
+     * aggregate_version（高水位）。
+     *
+     * <p>只统计 PROCESSED 行：调用发生在当前事件的 PROCESSING 行 INSERT/UPDATE 之后、
+     * 业务 Handler 之前，按状态过滤可避免把当前未完成行（或其它 PROCESSING/FAILED 行）
+     * 误算为高水位。无任何 PROCESSED 行时返回 {@code null}（聚合 MAX 无 GROUP BY 时
+     * 结果恒为一行 NULL，H2(PG 模式) 与 PostgreSQL 行为一致）。</p>
+     */
+    public Long findMaxProcessedAggregateVersion(String consumerName, String aggregateId) {
+        List<Long> versions = jdbcTemplate.queryForList(
+                "SELECT max(aggregate_version) FROM inbox_event "
+                        + "WHERE consumer_name = ? AND aggregate_id = ? AND status = 'PROCESSED'",
+                Long.class, consumerName, aggregateId);
+        return versions.isEmpty() ? null : versions.get(0);
+    }
+
     // ==================== event_retry ====================
 
     public Optional<Integer> findRetryAttempts(String consumerName, String eventId) {

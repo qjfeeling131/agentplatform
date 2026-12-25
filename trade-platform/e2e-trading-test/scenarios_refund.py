@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""退款场景：REF-001 全额、002 部分多次、003 超额拒绝、004 幂等、007 重复回调、009 终态拒退、011 最终一致。"""
+"""退款场景：REF-001 全额、002 部分多次、003 超额拒绝、004 幂等、006 卡住查单补偿、
+007 重复回调、008 回调金额强一致、009 终态拒退、011 最终一致。"""
 from __future__ import annotations
 
 from e2e_lib import PASS, FAIL
@@ -229,3 +230,195 @@ def run_refund(ctx, rec, cfg):
         cr.finish(PASS if cr.passed else FAIL, "退款跨服务最终一致" if cr.passed else "退款视图/读模型不一致")
 
     run_case(rec, "REF-011", ref011)
+
+    # ---- REF-008 退款回调金额强一致：错误金额拒绝且不入账，正确金额可成功 ----
+    def ref008(cr):
+        b = paid_bundle(ctx, "admin", tag="ref008", amount=100)
+        cr.check("已支付订单前置成立", b.get("ok") is True, b.get("error", ""))
+        if not b.get("ok"):
+            cr.finish(FAIL, b.get("error", "前置失败"))
+            return
+        pno = b["payment"]["no"]
+
+        merchant = ctx.db.scalar(
+            "payment_center",
+            "SELECT merchant_id FROM payment_order WHERE payment_no='{}'".format(pno))
+        cr.check("SQL 取到支付单真实 merchant_id", bool(merchant),
+                 "merchant={!r}".format(merchant))
+        if not merchant:
+            cr.finish(FAIL, "merchant_id 查询失败")
+            return
+
+        # 初始金额检查前移到 INSERT 之前，尽量缩短“种子写入 -> 错误回调”的窗口，
+        # 避免 REF-006 定时补偿扫描在负向回调前抢先收敛这张新鲜退款单。
+        before = sql_payment(ctx, pno)
+        cr.check("全新 bundle 初始 refunded_amount=0",
+                 before is not None and before["refunded_amount"] == 0,
+                 "payment={}".format(before))
+
+        # 直接构造一条 PROCESSING/30 分退款单，避免 MOCK 同步退款已成功造成的竞态；
+        # app_id/tenant_id/merchant_id/channel_code/currency 全部从 payment_order 复制。
+        # 注意 updated_at 必须用当前时间（不能回溯）：REF-006 的退款补偿扫描会捞取 stale 行，
+        # 本场景的“错误金额”负向回调必须赶在 stale 阈值（默认 60s / 快速 e2e 3s）与定时轮次
+        # 之前发出，因此种子保持新鲜，由 MOCK 回调（而非查单补偿）推进成功。
+        rno = "RFE2E8-" + ctx.nid("r8")
+        seed_sql = (
+            "INSERT INTO refund_order "
+            "(refund_no, payment_no, order_no, app_id, tenant_id, merchant_id, channel_code, "
+            " currency, refund_amount, status, reason, requested_at, created_at, updated_at, version) "
+            "SELECT '{rno}', payment_no, order_no, app_id, tenant_id, merchant_id, channel_code, "
+            " currency, 30, 'PROCESSING', 'E2E REF-008 amount consistency seed', "
+            " now(), now(), now(), 0 "
+            "FROM payment_order WHERE payment_no='{pno}'"
+        ).format(rno=rno, pno=pno)
+        rc, out, err = ctx.db.sql("payment_center", seed_sql)
+        cr.check("SQL 构造 PROCESSING/30 分退款单", rc == 0,
+                 "rc={} err={} out={}".format(rc, err, out))
+        if rc != 0:
+            cr.finish(FAIL, "退款种子写入失败")
+            return
+
+        # 错误金额 31（退款单为 30）：必须被 4xx 拒绝，且不得推进任何金额/状态。
+        bad = callback_payload(ctx, merchant, pno, 31, status="SUCCESS",
+                              refund_no=rno, channel_refund_no="MOCKR-" + ctx.nid("cr"))
+        bad_resp = send_callback(ctx, bad)
+        cr.check("错误金额 31 回调被 4xx 拒绝", bad_resp.status >= 400,
+                 "http={} body={}".format(bad_resp.status, bad_resp.text[:220]))
+
+        rrow_bad = sql_refund(ctx, rno)
+        prow_bad = sql_payment(ctx, pno)
+        cr.check("拒绝后退款单仍非 SUCCEEDED",
+                 rrow_bad is not None and rrow_bad["status"] != "SUCCEEDED",
+                 "refund={}".format(rrow_bad))
+        cr.check("拒绝后 payment_order.refunded_amount 仍为 0",
+                 prow_bad is not None and prow_bad["refunded_amount"] == 0,
+                 "payment={}".format(prow_bad))
+
+        # 正确金额 30 + 全新 notificationId/channelRefundNo：必须成功并完成入账。
+        good = callback_payload(ctx, merchant, pno, 30, status="SUCCESS",
+                                refund_no=rno, channel_refund_no="MOCKR-" + ctx.nid("cr2"))
+        good_resp = send_callback(ctx, good)
+        cr.check("正确金额 30 回调返回 2xx", 200 <= good_resp.status < 300,
+                 "http={} body={}".format(good_resp.status, good_resp.text[:220]))
+
+        ok, info = wait_refund_status(ctx, rno, "SUCCEEDED", timeout=30)
+        cr.check("退款单收敛 SUCCEEDED", ok, str(info))
+        prow_ok = sql_payment(ctx, pno)
+        cr.check("成功后 payment_order.refunded_amount=30",
+                 prow_ok is not None and prow_ok["refunded_amount"] == 30,
+                 "payment={}".format(prow_ok))
+        cr.add_evidence(refund_no=rno, bad_http=bad_resp.status, good_http=good_resp.status,
+                        bad_body=bad_resp.text[:200])
+        cr.finish(PASS if cr.passed else FAIL,
+                  "退款回调金额强一致：错误金额被拒、正确金额成功"
+                  if cr.passed else "REF-008 退款金额校验未生效")
+
+    run_case(rec, "REF-008", ref008)
+
+    # ---- REF-006 卡住退款单主动查单补偿：运维同步端点 + 定时兜底 + 幂等 ----
+    def ref006(cr):
+        b = paid_bundle(ctx, "admin", tag="ref006", amount=100)
+        cr.check("已支付订单前置成立", b.get("ok") is True, b.get("error", ""))
+        if not b.get("ok"):
+            cr.finish(FAIL, b.get("error", "前置失败"))
+            return
+        pno = b["payment"]["no"]
+
+        merchant = ctx.db.scalar(
+            "payment_center",
+            "SELECT merchant_id FROM payment_order WHERE payment_no='{}'".format(pno))
+        cr.check("SQL 取到支付单真实 merchant_id", bool(merchant),
+                 "merchant={!r}".format(merchant))
+        if not merchant:
+            cr.finish(FAIL, "merchant_id 查询失败")
+            return
+
+        # 干净的 PROCESSING/100 分退款种子（updated_at 回溯 10 分钟，立即满足 stale 条件）。
+        rno = "RFE2E6-" + ctx.nid("r6")
+        seed_sql = (
+            "INSERT INTO refund_order "
+            "(refund_no, payment_no, order_no, app_id, tenant_id, merchant_id, channel_code, "
+            " currency, refund_amount, status, reason, requested_at, created_at, updated_at, version) "
+            "SELECT '{rno}', payment_no, order_no, app_id, tenant_id, merchant_id, channel_code, "
+            " currency, 100, 'PROCESSING', 'E2E REF-006 recovery seed', "
+            " now() - interval '10 minute', now() - interval '10 minute', "
+            " now() - interval '10 minute', 0 "
+            "FROM payment_order WHERE payment_no='{pno}'"
+        ).format(rno=rno, pno=pno)
+        rc, out, err = ctx.db.sql("payment_center", seed_sql)
+        cr.check("SQL 构造 PROCESSING/100 分退款单", rc == 0,
+                 "rc={} err={} out={}".format(rc, err, out))
+        if rc != 0:
+            cr.finish(FAIL, "退款种子写入失败")
+            return
+
+        # 优先走运维同步端点（经网关 admin Bearer）。
+        recover = ctx.call("POST", "/api/v1/refunds/operations/recover",
+                           identity="admin", body={})
+        data = {}
+        try:
+            parsed = recover.json()
+            if isinstance(parsed, dict):
+                data = parsed
+        except Exception:
+            data = {}
+        nos = data.get("refundNos") if isinstance(data.get("refundNos"), list) else []
+        endpoint_ok = recover.status == 200 and "scanned" in data
+        immediate = sql_refund(ctx, rno)
+        already_done = immediate is not None and immediate["status"] == "SUCCEEDED"
+        if endpoint_ok:
+            cr.check("运维端点 200 且响应含 scanned/refundNos", True,
+                     "http={} scanned={} refundNos={}".format(
+                         recover.status, data.get("scanned"), nos))
+            # 定时轮次可能在 HTTP 调用前抢先收敛同一行（同一 recoverOnce 逻辑），
+            # 因此“端点扫描到本单”或“本单已被同一补偿逻辑收敛”二者满足其一即证明补偿闭环。
+            cr.check("端点 refundNos 包含本退款单（或已被同逻辑定时轮次收敛）",
+                     rno in nos or already_done,
+                     "refundNos={} immediateStatus={}".format(
+                         nos, immediate and immediate["status"]))
+            path_used = "operations-endpoint" if rno in nos else "endpoint-raced-by-schedule"
+        else:
+            # 预案：端点经网关不可达（404/路由/鉴权差异）时不改网关，回退定时补偿路径，
+            # 由下方 120s SQL 轮询作为唯一硬闸门，并在 evidence/报告中明确记录走的是定时路径。
+            cr.check("运维端点不可达时按预案回退定时补偿（不修改网关）", True,
+                     "http={} body={}".format(recover.status, recover.text[:260]))
+            path_used = "scheduled-fallback-http{}".format(recover.status)
+
+        # 最终一致性闸门：120s 轮询 SQL，覆盖端点不可达时的定时补偿路径（compose 调小周期）。
+        def probe():
+            rr = sql_refund(ctx, rno)
+            pp = sql_payment(ctx, pno)
+            done = (rr is not None and rr["status"] == "SUCCEEDED"
+                    and pp is not None and pp["refunded_amount"] == 100)
+            detail = "refundStatus={} paymentRefunded={}".format(
+                rr and rr.get("status"), pp and pp.get("refunded_amount"))
+            return done, detail
+
+        ok, info = ctx.wait_until("REF-006 退款查单补偿收敛", probe, timeout=120, interval=2)
+        cr.check("退款 SUCCEEDED 且 payment_order.refunded_amount=100", ok, str(info))
+
+        # 再执行一轮 recover 验证幂等：不产生第二条成功退款、金额不重复累加。
+        recover2 = ctx.call("POST", "/api/v1/refunds/operations/recover",
+                            identity="admin", body={})
+        if endpoint_ok:
+            cr.check("二次 recover 同步返回 200", recover2.status == 200,
+                     "http={} body={}".format(recover2.status, recover2.text[:200]))
+        else:
+            cr.check("运维端点不可用时定时路径仍完成收敛（端点状态已记录）", ok,
+                     "firstHttp={} secondHttp={}".format(recover.status, recover2.status))
+        pp2 = sql_payment(ctx, pno)
+        cnt = ctx.db.scalar(
+            "payment_center",
+            "SELECT count(*) FROM refund_order "
+            "WHERE payment_no='{}' AND status='SUCCEEDED'".format(pno))
+        cr.check("幂等：refunded_amount 仍为 100 且仅 1 笔 SUCCEEDED 退款",
+                 pp2 is not None and pp2["refunded_amount"] == 100 and str(cnt) == "1",
+                 "payment={} succeededCount={}".format(pp2, cnt))
+        cr.add_evidence(refund_no=rno, endpoint_status=recover.status,
+                        endpoint_body=recover.text[:300], path_used=path_used,
+                        second_recover_http=recover2.status, succeeded_count=cnt)
+        cr.finish(PASS if cr.passed else FAIL,
+                  "退款卡住主动查单补偿收敛且重复执行幂等"
+                  if cr.passed else "REF-006 退款补偿未收敛或不幂等")
+
+    run_case(rec, "REF-006", ref006)

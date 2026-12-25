@@ -57,6 +57,10 @@ public class EventConsumptionTemplate {
                 if (alreadyProcessed) {
                     return Boolean.TRUE;
                 }
+                // EVT-011：版本闸门必须在业务 Handler 之前、且与 inbox 登记处于同一事务/数据源。
+                // 判定为乱序旧消息时直接抛出，T1 回滚（inbox PROCESSING 一并回滚），
+                // 由 handleFailure 走既有 inbox FAILED / event_retry / event_dead_letter 通道。
+                verifyAggregateVersion(consumerName, envelope);
                 try {
                     handler.handle(envelope);
                 } catch (RuntimeException | Error e) {
@@ -78,6 +82,38 @@ public class EventConsumptionTemplate {
             return ConsumptionOutcome.PROCESSED;
         } catch (RuntimeException e) {
             return handleFailure(consumerName, envelope, e, now);
+        }
+    }
+
+    /**
+     * EVT-011 乱序旧版本拦截：仅当 incomingVersion &gt; 0 且同 (consumer,aggregateId) 已存在
+     * 严格更高的 PROCESSED 高水位（lastVersion &gt; 0 且 incoming &lt; last）时拒绝。
+     *
+     * <p>兼容边界：相同版本放行（同版本可有多个不同事件）；incoming &gt;= last 放行；
+     * incoming=0、aggregateId 缺失或开关关闭时完全降级为旧的 (consumer,eventId) 幂等；
+     * 重复 eventId 在进入本方法前已按 DUPLICATE 返回。</p>
+     */
+    private void verifyAggregateVersion(String consumerName, EventEnvelope envelope) {
+        if (!properties.isVersionOrderCheckEnabled()) {
+            return;
+        }
+        long incomingVersion = envelope.aggregateVersion();
+        String aggregateId = envelope.aggregateId();
+        if (incomingVersion <= 0L || aggregateId == null || aggregateId.isBlank()) {
+            return;
+        }
+        Long lastVersion = store.findMaxProcessedAggregateVersion(consumerName, aggregateId);
+        if (lastVersion != null && lastVersion > 0L && incomingVersion < lastVersion) {
+            String message = OutOfOrderVersionException.MARKER
+                    + " 旧版本事件不得覆盖聚合新状态 consumer=" + consumerName
+                    + " aggregateType=" + envelope.aggregateType()
+                    + " aggregateId=" + aggregateId
+                    + " incomingVersion=" + incomingVersion
+                    + " lastProcessedVersion=" + lastVersion
+                    + " eventId=" + envelope.eventId()
+                    + " eventType=" + envelope.eventType();
+            log.warn("检测到乱序旧版本事件，业务 Handler 不予执行：{}", message);
+            throw new OutOfOrderVersionException(message);
         }
     }
 

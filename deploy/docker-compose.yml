@@ -293,6 +293,11 @@ services:
       TRADE_INTERNAL_SECRET: dev-internal-secret-change-me
       TRADE_WEBHOOK_SECRET: dev-webhook-secret-change-me
       TRADE_CREDENTIAL_KEY: dev-credential-key-change-me
+      # REF-006 退款超时主动查单补偿：e2e 环境调快调度；stale 阈值 30s 避免与 REF-008 新鲜处理中种子竞态
+      TRADE_PAYMENT_REFUND_RECOVERY_ENABLED: "true"
+      TRADE_PAYMENT_REFUND_RECOVERY_INTERVAL_MS: "5000"
+      TRADE_PAYMENT_REFUND_STALE_AFTER_SECONDS: "30"
+      TRADE_PAYMENT_REFUND_RECOVERY_BATCH_SIZE: "50"
       # 支付宝真实渠道凭证：仅从宿主环境变量或 deploy/.env 注入，仓库内不放置任何真实密钥。
       # 全部留空时渠道保持“未配置”状态，发起 ALIPAY 支付会快速失败，不影响 MOCK/微信桩链路。
       ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}

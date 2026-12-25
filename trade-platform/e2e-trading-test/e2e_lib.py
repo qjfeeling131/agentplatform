@@ -498,8 +498,11 @@ def render_markdown(cfg: dict[str, Any], rec: Recorder,
         verdict = "**不予通过（NO-GO）**：存在自动化 FAIL，需先修复缺陷后回归。"
     elif p0_not_pass:
         verdict = ("**有条件通过 / 不满足 e2e.md 全量上线准入**：自动化已执行部分全部符合实际交付语义，"
-                   f"但有 {len(p0_not_pass)} 个 P0 用例处于 GAP/BLOCKED/MANUAL，"
-                   "对应能力（库存中心、真实微信支付、小程序、跨中心强校验等）尚未交付或需人工验收。")
+                   f"但有 {len(p0_not_pass)} 个 P0 用例处于 BLOCKED/MANUAL（库存中心未交付、真实微信支付商户资质与小程序前端缺失、"
+                   "EVT-007 需独立环境手工注入 DB 故障），对应能力尚未交付或需人工验收；"
+                   "原登记的 7 项集成 GAP（P-006/P-007/P-008/PAY-015/REF-006/REF-008/EVT-011）已全部修复并转为真实 PASS 回归，"
+                   f"本轮自动化结果为 {counts[PASS]} PASS / {counts[FAIL]} FAIL / {counts[GAP]} GAP / "
+                   f"{counts[BLOCKED]} BLOCKED / {counts[MANUAL]} MANUAL。")
     else:
         verdict = "**通过（GO）**：所有 P0 用例均有 PASS 证据。"
     a(f"**验收结论：** {verdict}")

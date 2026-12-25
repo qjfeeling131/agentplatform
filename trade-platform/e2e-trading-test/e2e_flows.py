@@ -90,9 +90,17 @@ def build_order_body(ctx: Any, tag: str, *, amount: int = 100, quantity: int = 1
                      biz_item_id: Optional[str] = None, name: str = "E2E取证商品",
                      biz_order_no: Optional[str] = None, external_user: str = "u-e2e-001",
                      expire: Optional[str] = None, discount: int = 0,
-                     extra_items: Optional[list[dict[str, Any]]] = None
+                     extra_items: Optional[list[dict[str, Any]]] = None,
+                     catalog: bool = False, channel_code: str = "WEB",
+                     quote_id: Optional[str] = None, product_id: Optional[str] = None,
+                     sku_id: Optional[str] = None
                      ) -> tuple[dict[str, Any], str]:
-    """构造标准订单请求体（金额单位：分）。返回 (body, nid)。"""
+    """构造标准订单请求体（金额单位：分）。返回 (body, nid)。
+
+    catalog=False（默认）时生成的 body 与历史结构逐字段一致（不新增任何 null 字段）；
+    catalog=True 时追加 catalogVerification 开关，并在明细上携带 skuId/productId，
+    供 order-service 下单前调用商品中心做可售/授权/SKU 归属/服务端核价强校验。
+    """
     nid = ctx.nid(tag)
     unit = amount if unit_amount is None else unit_amount
     total = amount * quantity if total_amount is None else total_amount
@@ -103,6 +111,11 @@ def build_order_body(ctx: Any, tag: str, *, amount: int = 100, quantity: int = 1
         "unitAmount": unit,
         "totalAmount": total,
     }
+    if catalog:
+        # 显式目录核价路径：skuId 缺省回退为 bizItemId（兼容以 SKU 编码作为 bizItemId 的调用）。
+        item["skuId"] = sku_id or item["bizItemId"]
+        if product_id:
+            item["productId"] = product_id
     items = [item] + (extra_items or [])
     body = {
         "bizType": "AGENT_SERVICE",
@@ -117,6 +130,11 @@ def build_order_body(ctx: Any, tag: str, *, amount: int = 100, quantity: int = 1
         "items": items,
         "expireAt": expire or future_iso(30),
     }
+    if catalog:
+        verification: dict[str, Any] = {"enabled": True, "channelCode": channel_code or "WEB"}
+        if quote_id:
+            verification["quoteId"] = quote_id
+        body["catalogVerification"] = verification
     return body, nid
 
 

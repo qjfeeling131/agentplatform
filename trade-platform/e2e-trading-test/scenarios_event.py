@@ -3,7 +3,7 @@
 事件总线 / 最终一致性 / 故障演练场景：
 EVT-001 Outbox→MQ→Inbox 取证；EVT-002/003 MQ 中断与恢复；EVT-004 服务重启补发；
 EVT-005 重复事件幂等；EVT-006 消费端宕机消息持久化；EVT-008/009/010 重试+DLQ+重放；
-EVT-012 内部事件租户伪造；CAN-007 取消事件重复等价。
+EVT-011 同聚合乱序旧版本拦截（OUT_OF_ORDER_VERSION）；EVT-012 内部事件租户伪造；CAN-007 取消事件重复等价。
 """
 from __future__ import annotations
 
@@ -459,3 +459,161 @@ def run_event(ctx, rec, cfg):
             if cr.status is None:
                 cr.check("DLQ 场景无未捕获异常", False, traceback.format_exc(limit=3))
                 cr.finish(FAIL, "EVT DLQ 场景异常: " + repr(e))
+
+    # ================= EVT-011 乱序旧版本消息不得覆盖聚合新状态 =================
+    def evt011(cr):
+        # 支付侧消费组与 OrderCancellationHandler.CONSUMER_NAME 保持一致。
+        consumer = "payment-service.order-events"
+        aggregate_id = "E2E-EVT011-AGG-" + ctx.nid("agg")[-10:]
+        high_eid = "E2E-EVT011-H-" + ctx.nid("h")[-10:]
+        low_eid = "E2E-EVT011-L-" + ctx.nid("l")[-10:]
+        app_id = ctx.claim("admin", "app_id") or ctx.cfg["identities"]["admin"]["app_id"]
+        tenant_id = ctx.claim("admin", "tenant_id")
+        if not tenant_id:
+            # 兜底：admin 令牌正常必带 tenant claim；缺失时从 order_trade 只读取一个真实租户。
+            trows = ctx.db.rows(
+                "order_center",
+                "SELECT tenant_id,app_id FROM order_trade "
+                "WHERE tenant_id IS NOT NULL ORDER BY id DESC LIMIT 1")
+            if trows:
+                tenant_id = trows[0][0]
+                app_id = trows[0][1] or app_id
+        cr.check("解析到 admin appId/tenantId 上下文", bool(app_id and tenant_id),
+                 f"app_id={app_id} tenant_id={tenant_id}")
+        if not (app_id and tenant_id):
+            cr.finish(BLOCKED, "缺少 appId/tenantId，无法构造支付侧可消费的完整信封")
+            return
+
+        def make_envelope(eid, version):
+            # 完整 V1.1 Envelope：EnvelopeCodec.decodeIncoming 同时见到 eventId、data 对象与
+            # 整型 eventVersion 时走严格反序列化，顶层 aggregateId/aggregateVersion 才会保留；
+            # 旧式扁平报文会被降级为 aggregateVersion=0，无法触发版本闸门。
+            return {
+                "eventId": eid,
+                "eventType": "order.cancelled",
+                "eventVersion": 1,
+                "source": "e2e-evt011",
+                "tenantId": tenant_id,
+                "appId": app_id,
+                "aggregateType": "ORDER",
+                "aggregateId": aggregate_id,
+                "aggregateVersion": version,
+                "occurredAt": __import__("e2e_lib").now_iso(),
+                "data": {
+                    "eventId": eid,
+                    "eventType": "order.cancelled",
+                    "orderNo": aggregate_id,
+                    "appId": app_id,
+                    "tenantId": tenant_id,
+                    "reason": "e2e EVT-011 out-of-order version probe",
+                    "operator": "e2e-runner",
+                },
+            }
+
+        # 1) 先投高版本 V2。选用 order.cancelled + 不存在的聚合号：
+        #    OrderCancellationHandler 按 orderNo 查活跃支付单为空即直接 ACK，
+        #    不产生 RFC 退款/关单等难清理副作用，仅留下 PROCESSED inbox 高水位。
+        rh = ctx.post_internal_event(high_eid, "order.cancelled", make_envelope(high_eid, 2))
+        high_outcome = rh.json().get("outcome")
+        cr.add_evidence(aggregate_id=aggregate_id, high_event_id=high_eid, low_event_id=low_eid,
+                        high_http=rh.status, high_outcome=high_outcome, high_body=rh.text[:220])
+        cr.check("高版本 V2 事件 HTTP 200 且首次投递 PROCESSED",
+                 rh.status == 200 and high_outcome == "PROCESSED",
+                 f"http={rh.status} body={rh.text[:220]}")
+
+        def high_probe():
+            rows = ctx.db.rows(
+                "payment_center",
+                "SELECT status,aggregate_version FROM inbox_event "
+                "WHERE consumer_name='{}' AND event_id='{}'".format(consumer, high_eid))
+            ok = bool(rows) and rows[0][0] == "PROCESSED" and str(rows[0][1]) == "2"
+            return ok, rows
+
+        hok, hrows = ctx.wait_until("高版本 V2 inbox PROCESSED/v2",
+                                    high_probe, timeout=30, interval=1.5)
+        cr.check("payment_center.inbox_event 高版本行 PROCESSED 且 aggregate_version=2",
+                 hok, f"rows={hrows}")
+
+        # 2) 同 aggregateId、不同 event_id 再投低版本 V1：必须在业务 Handler 之前被拦截，
+        #    首次 HTTP 调用即由模板返回 RETRY_SCHEDULED（失败台账独立事务已落库）。
+        rl = ctx.post_internal_event(low_eid, "order.cancelled", make_envelope(low_eid, 1))
+        low_outcome = rl.json().get("outcome")
+        cr.add_evidence(low_http=rl.status, low_outcome=low_outcome, low_body=rl.text[:220])
+        cr.check("低版本 V1 事件被受理并进入失败/重试边界（非 5xx、非 PROCESSED）",
+                 rl.status == 200 and low_outcome in ("RETRY_SCHEDULED", "DEAD_LETTERED"),
+                 f"http={rl.status} body={rl.text[:220]}")
+
+        # 3) 重试调度器按退避重投，每次都重新判定且永不执行 Handler；
+        #    maxAttempts=3（compose 实测约 11-13s）后写 event_dead_letter DEAD。
+        def dlq_probe():
+            rows = ctx.db.rows(
+                "payment_center",
+                "SELECT status,retry_count,failure_reason FROM event_dead_letter "
+                "WHERE event_id='{}' ORDER BY id DESC".format(low_eid))
+            dead = any(r[0] == "DEAD" for r in rows)
+            marked = any("OUT_OF_ORDER_VERSION" in (r[2] or "") for r in rows)
+            return dead and marked, rows
+
+        dok, dlrows = ctx.wait_until(
+            "低版本 V1 重试耗尽进入 DEAD 且 failure_reason 含 OUT_OF_ORDER_VERSION",
+            dlq_probe, timeout=cfg["timeouts"]["dlq_dead_seconds"], interval=2.0)
+        cr.add_evidence(dlq_rows=dlrows)
+        cr.check("event_dead_letter 出现 DEAD 行且 failure_reason 含 OUT_OF_ORDER_VERSION",
+                 dok, f"rows={dlrows}")
+
+        # 4) SQL 联合取证：inbox 低版本始终未 PROCESSED 且 error_message 带稳定标记。
+        inbox_rows = ctx.db.rows(
+            "payment_center",
+            "SELECT status,aggregate_version,retry_count,error_message FROM inbox_event "
+            "WHERE consumer_name='{}' AND event_id='{}'".format(consumer, low_eid))
+        inbox_status = inbox_rows[0][0] if inbox_rows else None
+        inbox_marked = bool(inbox_rows and "OUT_OF_ORDER_VERSION" in (inbox_rows[0][3] or ""))
+        cr.add_evidence(low_inbox=inbox_rows)
+        cr.check("低版本 inbox 行存在、状态不是 PROCESSED 且 error_message 含标记",
+                 bool(inbox_rows) and inbox_status != "PROCESSED" and inbox_marked,
+                 f"rows={inbox_rows}")
+
+        # 5) event_retry 台账：last_error 同样保留 OUT_OF_ORDER_VERSION。
+        retry_rows = ctx.db.rows(
+            "payment_center",
+            "SELECT status,attempts,max_attempts,last_error FROM event_retry "
+            "WHERE consumer_name='{}' AND event_id='{}'".format(consumer, low_eid))
+        retry_marked = bool(retry_rows and "OUT_OF_ORDER_VERSION" in (retry_rows[0][3] or ""))
+        cr.add_evidence(low_retry=retry_rows)
+        cr.check("event_retry 存在重试记录且 last_error 含 OUT_OF_ORDER_VERSION",
+                 bool(retry_rows) and retry_marked, f"rows={retry_rows}")
+
+        # 6) Ops 事件链路端点取证（与 EVT-010 同一个 GET 聚合端点）。
+        chain = ctx.call("GET", f"/api/v1/payments/operations/events/{low_eid}", identity="admin")
+        chain_data = chain.json() if chain.status == 200 else {}
+        chain_retry_err = ((chain_data.get("retry") or {}).get("lastError")) or ""
+        chain_dlq = chain_data.get("deadLetters") or []
+        chain_dlq_marked = any("OUT_OF_ORDER_VERSION" in (d.get("failureReason") or "")
+                               for d in chain_dlq)
+        cr.add_evidence(ops_http=chain.status, ops_retry_last_error=chain_retry_err,
+                        ops_dlq=[(d.get("id"), d.get("status")) for d in chain_dlq])
+        cr.check("GET /api/v1/payments/operations/events/{eid} 链路透出 OUT_OF_ORDER_VERSION",
+                 chain.status == 200
+                 and ("OUT_OF_ORDER_VERSION" in chain_retry_err or chain_dlq_marked),
+                 f"http={chain.status} retryError={chain_retry_err[:180]} dlq={chain_dlq}")
+
+        # 7) 高水位未被回退：同聚合恰好一条 PROCESSED（高版本 V2），低版本永远不 PROCESSED。
+        agg_rows = ctx.db.rows(
+            "payment_center",
+            "SELECT event_id,status,aggregate_version FROM inbox_event "
+            "WHERE consumer_name='{}' AND aggregate_id='{}' ORDER BY id".format(
+                consumer, aggregate_id))
+        processed = [r for r in agg_rows if r[1] == "PROCESSED"]
+        high_intact = any(r[0] == high_eid and r[1] == "PROCESSED" and str(r[2]) == "2"
+                          for r in agg_rows)
+        low_not_processed = all(not (r[0] == low_eid and r[1] == "PROCESSED") for r in agg_rows)
+        cr.add_evidence(aggregate_inbox=agg_rows)
+        cr.check("同聚合高版本保持 PROCESSED/v2 且仅一条 PROCESSED，旧版本未覆盖新状态",
+                 high_intact and len(processed) == 1 and low_not_processed,
+                 f"rows={agg_rows}")
+
+        cr.finish(PASS if cr.passed else FAIL,
+                  "V2 先 PROCESSED，V1 后到被 OUT_OF_ORDER_VERSION 拦截、重试耗尽入 DLQ，高水位未回退"
+                  if cr.passed else "乱序版本拦截或取证不完整")
+
+    run_case(rec, "EVT-011", evt011)

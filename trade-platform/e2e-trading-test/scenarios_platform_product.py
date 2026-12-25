@@ -150,24 +150,58 @@ def run_product(ctx, rec, cfg):
 
     run_case(rec, "P-002", p002)
 
-    # ---- P-007 服务端是否复核价格（当前实现直接采信请求金额 -> GAP） ----
+    # ---- P-007 篡改商品价格：目录核价路径必须由 order-service 调商品中心重新核价并拒绝 ----
     def p007(cr):
-        if not bundle.get("sku_id"):
-            cr.finish(BLOCKED, "缺少真实 skuId")
+        if not bundle.get("sku_id") or not bundle.get("product_id"):
+            cr.finish(BLOCKED, "缺少真实 skuId/productId")
             return
+        # 先实时调用商品中心报价，取得权威成交单价作为取证基线（商品此时仍为 PUBLISHED）。
+        uniq = ctx.nid("q7")
+        q = ctx.call("POST", "/api/v1/prices/quote", identity="admin", body={
+            "channelCode": "WEB",
+            "priceListCode": bundle["price_list_code"],
+            "requestId": "Q-" + uniq,
+            "items": [{"skuId": bundle["sku_id"], "quantity": 1}],
+        }, idem="IDEM-Q-" + uniq)
+        qd = q.json()
+        qitems = qd.get("items") or []
+        authoritative_unit = None
+        if qitems:
+            authoritative_unit = (qitems[0].get("finalUnitPrice")
+                                  or qitems[0].get("salePrice")
+                                  or qitems[0].get("unitPrice"))
+        cr.add_evidence(quote_http=q.status, quote_id=qd.get("quoteId"),
+                        authoritative_unit=authoritative_unit, quote_body=qd)
+        cr.check("前置实时报价成功且权威单价=10000",
+                 q.status == 201 and authoritative_unit == 10000,
+                 f"http={q.status} unit={authoritative_unit} body={q.text[:220]}")
+
+        # 提交篡改价：1 分 vs 权威 10000 分；显式走目录核价路径。
         o = create_order(ctx, "admin", tag="p007", amount=1, unit_amount=1,
                          total_amount=1, biz_item_id=bundle["sku_id"],
-                         name="价格篡改探测单")
+                         name="价格篡改探测单", catalog=True,
+                         sku_id=bundle["sku_id"], product_id=bundle["product_id"],
+                         channel_code="WEB")
+        odata = o.get("data") if isinstance(o.get("data"), dict) else {}
         cr.add_evidence(http=o["status"], order_no=o["no"],
-                        request_total=1, authoritative_sale_price=10000,
+                        request_unit_amount=1, request_total_amount=1,
+                        authoritative_sale_price=authoritative_unit if authoritative_unit is not None else 10000,
+                        rejection_code=odata.get("code"), rejection_message=odata.get("message"),
                         response=o["data"])
         if o["status"] in (200, 201) and o["no"]:
-            cr.check("服务端拒绝与商品中心权威价严重不符的订单", False,
-                     "下单被接受：order-service 未接入 product-service 复核价格，直接采信请求金额")
-            cr.finish(GAP, "价格一致性缺口：服务端不复核商品价格，客户端可提交任意金额")
-        else:
-            cr.check("服务端拒绝价格异常订单", o["status"] >= 400, f"http={o['status']}")
-            cr.finish(PASS, "价格复核已生效（与历史版本相比行为改善）")
+            cr.check("服务端拒绝与商品中心权威价严重不符的目录订单", False,
+                     f"篡改价订单竟被接受 orderNo={o['no']} http={o['status']}")
+            cr.finish(FAIL, "价格复核失效：目录核价路径接受了 1 分的篡改订单")
+            return
+        cr.check("篡改价目录订单被拒绝(HTTP>=400 且未生成 orderNo)",
+                 o["status"] >= 400 and not o["no"],
+                 f"http={o['status']} no={o['no']} code={odata.get('code')} body={o['r'].text[:220]}")
+        cr.check("拒绝原因为金额不合法 T400101（服务端核价不一致）",
+                 odata.get("code") == "T400101",
+                 f"code={odata.get('code')} message={odata.get('message')}")
+        cr.finish(PASS if cr.passed else FAIL,
+                  "服务端核价已生效：篡改单价 1 分 vs 权威 10000 分被拒绝"
+                  if cr.passed else "价格复核未按预期拒绝或错误码不符")
 
     run_case(rec, "P-007", p007)
 
@@ -234,7 +268,7 @@ def run_product(ctx, rec, cfg):
 
     run_case(rec, "P-012", p012)
 
-    # ---- P-006 下架商品是否仍可下单（当前无商品校验 -> GAP） ----
+    # ---- P-006 下架商品通过目录核价路径下单必须被拒（状态/授权强校验） ----
     def p006(cr):
         if not bundle.get("product_id"):
             cr.finish(BLOCKED, "缺少 productId")
@@ -248,32 +282,55 @@ def run_product(ctx, rec, cfg):
                         body={"comment": "重复下架"})
         cr.check("下架成功 UNPUBLISHED", off_ok, f"http={off.status} body={off.text[:200]}")
         cr.check("重复下架被拒绝(409)", off2.status == 409, f"http={off2.status}")
-        o = create_order(ctx, "admin", tag="p006", amount=100, biz_item_id=bundle.get("sku_id"))
+        # 显式目录核价路径：下架态必须被商品状态（T409401）或授权校验拦截。
+        o = create_order(ctx, "admin", tag="p006", amount=100,
+                          biz_item_id=bundle.get("sku_id"), catalog=True,
+                          sku_id=bundle.get("sku_id"), product_id=pid, channel_code="WEB")
+        odata = o.get("data") if isinstance(o.get("data"), dict) else {}
         cr.add_evidence(off_http=off.status, off_body=off.text[:160],
                         repeat_off_http=off2.status, order_http=o["status"],
-                        order_no=o["no"])
+                        order_no=o["no"], rejection_code=odata.get("code"),
+                        rejection_message=odata.get("message"), order_body=o["r"].text[:220])
         if o["status"] in (200, 201) and o["no"]:
-            cr.check("下架商品不可再下单", False, "订单中心未校验商品上下架状态，下架后仍可下单")
-            cr.finish(GAP, "商品状态缺口：订单链路不校验商品上架状态")
-        else:
-            cr.check("下架商品下单被拒绝", o["status"] >= 400, f"http={o['status']}")
-            cr.finish(PASS, "下架拦截已生效（行为改善）")
+            cr.check("下架商品不可再下目录订单", False,
+                     f"下架后目录核价订单仍被创建 orderNo={o['no']} http={o['status']}")
+            cr.finish(FAIL, "商品状态/授权校验缺口：下架商品仍可通过目录核价路径下单")
+            return
+        cr.check("下架商品目录下单被拒绝(HTTP>=400 且无 orderNo)",
+                 o["status"] >= 400 and not o["no"],
+                 f"http={o['status']} no={o['no']} code={odata.get('code')} body={o['r'].text[:220]}")
+        cr.check("拒绝码为商品状态非法 T409401 或授权类 T403401/T409405",
+                 odata.get("code") in ("T409401", "T403401", "T409405"),
+                 f"code={odata.get('code')} message={odata.get('message')}")
+        cr.finish(PASS if cr.passed else FAIL,
+                  "下架拦截已生效（商品中心目录强校验）" if cr.passed else "下架拦截不符合预期")
 
     run_case(rec, "P-006", p006)
 
-    # ---- P-008 伪造/不存在的 bizItemId 是否可下单（当前 -> GAP） ----
+    # ---- P-008 伪造/不存在的 SKU 在目录核价路径必须被拒（SKU 归属/存在性） ----
     def p008(cr):
         fake = "FAKE-SKU-" + ctx.nid("ghost")
+        # 走显式目录核价路径并携带伪造 skuId；AGENT_SERVICE 自由行项目按设计不参与目录引用完整性。
         o = create_order(ctx, "admin", tag="p008", amount=100, biz_item_id=fake,
-                         name="幽灵商品探测单")
+                         name="幽灵商品探测单", catalog=True, sku_id=fake,
+                         channel_code="WEB")
+        odata = o.get("data") if isinstance(o.get("data"), dict) else {}
         cr.add_evidence(fake_biz_item_id=fake, http=o["status"], order_no=o["no"],
+                        rejection_code=odata.get("code"), rejection_message=odata.get("message"),
                         response=o["data"])
         if o["status"] in (200, 201) and o["no"]:
-            cr.check("不存在的 bizItemId 应被拒绝", False,
-                     "订单明细 bizItemId 为自由字符串，无商品中心存在性校验")
-            cr.finish(GAP, "商品存在性缺口：伪造 bizItemId 可下单")
-        else:
-            cr.check("伪造商品 ID 被拒绝", o["status"] >= 400, f"http={o['status']}")
-            cr.finish(PASS, "商品存在性校验已生效（行为改善）")
+            cr.check("不存在的 SKU 应在目录核价路径被拒绝", False,
+                     f"伪造 SKU 目录订单竟被创建 orderNo={o['no']} http={o['status']}")
+            cr.finish(FAIL, "SKU 存在性校验失效：目录核价路径接受了伪造 SKU")
+            return
+        cr.check("伪造 SKU 目录订单被拒绝(HTTP>=400 且无 orderNo)",
+                 o["status"] >= 400 and not o["no"],
+                 f"http={o['status']} no={o['no']} code={odata.get('code')} body={o['r'].text[:220]}")
+        cr.check("拒绝码为 SKU_NOT_FOUND T404403",
+                 odata.get("code") == "T404403",
+                 f"code={odata.get('code')} message={odata.get('message')}")
+        cr.finish(PASS if cr.passed else FAIL,
+                  "目录核价路径的 SKU 存在性/归属校验已生效" if cr.passed
+                  else "伪造 SKU 未按 T404403 拒绝")
 
     run_case(rec, "P-008", p008)

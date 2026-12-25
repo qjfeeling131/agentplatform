@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -46,6 +47,12 @@ public class ChannelNotificationService {
     private final IdGenerator idGenerator;
     private final Clock clock;
     private final Map<String, PaymentChannelPort> channels;
+    /**
+     * 退款成功推进共享用例。这里在构造器内直接创建，以保持本类既有 8 参构造器签名不变
+     * （单元测试直接 new 本类）；其依赖均为无状态单例，与 Spring 容器中的
+     * {@link RefundCompletionService} Bean 行为完全一致，回调与主动查单补偿共用同一套推进逻辑。
+     */
+    private final RefundCompletionService refundCompletion;
 
     public ChannelNotificationService(
             PaymentOrderRepository paymentOrderRepository,
@@ -65,6 +72,8 @@ public class ChannelNotificationService {
         this.clock = clock;
         this.channels = channelAdapters.stream()
                 .collect(Collectors.toUnmodifiableMap(PaymentChannelPort::channelCode, Function.identity()));
+        this.refundCompletion = new RefundCompletionService(
+                paymentOrderRepository, refundOrderRepository, outboxAppender, idGenerator);
     }
 
     @Transactional
@@ -93,6 +102,16 @@ public class ChannelNotificationService {
         PaymentOrder payment = paymentOrderRepository.findByPaymentNo(notification.paymentNo())
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.PAYMENT_NOT_FOUND,
                         "回调指向的支付单不存在: " + notification.paymentNo()));
+
+        // PAY-015：验签只证明报文由该 notification.merchantId 的渠道密钥签发，
+        // 还必须证明回调商户与支付单实际归属商户一致，否则共享密钥场景可跨商户伪造状态推进。
+        if (!Objects.equals(notification.merchantId(), payment.merchantId())) {
+            throw new BusinessException(TradeErrorCode.FORBIDDEN,
+                    "渠道回调商户与支付单商户不一致，拒绝处理 paymentNo=" + payment.paymentNo()
+                            + " callbackMerchantId=" + notification.merchantId()
+                            + " paymentMerchantId=" + payment.merchantId());
+        }
+
         String currency = notification.currency() == null ? payment.amount().currency() : notification.currency();
 
         switch (notification.resultStatus()) {
@@ -120,6 +139,14 @@ public class ChannelNotificationService {
                 .orElseThrow(() -> new BusinessException(TradeErrorCode.REFUND_NOT_FOUND,
                         "回调指向的退款单不存在: " + notification.refundNo()));
 
+        // PAY-015：退款回调同样必须校验回调商户与退款单归属商户一致。
+        if (!Objects.equals(notification.merchantId(), refund.merchantId())) {
+            throw new BusinessException(TradeErrorCode.FORBIDDEN,
+                    "退款回调商户与退款单商户不一致，拒绝处理 refundNo=" + refund.refundNo()
+                            + " callbackMerchantId=" + notification.merchantId()
+                            + " refundMerchantId=" + refund.merchantId());
+        }
+
         if (notification.resultStatus() == com.acme.trade.payment.domain.port.ChannelResultStatus.FAILED) {
             refund.fail("渠道回调退款失败", now, idGenerator.next(EVENT_ID_PREFIX));
             refundOrderRepository.update(refund);
@@ -136,18 +163,19 @@ public class ChannelNotificationService {
             return;
         }
 
-        PaymentOrder payment = paymentOrderRepository.findByPaymentNo(refund.paymentNo())
-                .orElseThrow(() -> new BusinessException(TradeErrorCode.PAYMENT_NOT_FOUND,
-                        "退款单对应的支付单不存在: " + refund.paymentNo()));
-        payment.markRefunded(refund.refundAmount(), now);
-        paymentOrderRepository.update(payment);
-        outboxAppender.appendAll(payment.pullEvents());
+        // REF-008：退款回调金额必须与退款单金额强一致（单位均为 long 分）。
+        // 不一致直接拒绝，严禁推进 payment.refunded_amount / refund 状态 / Outbox。
+        if (notification.amount() != refund.refundAmount().amount()) {
+            throw new BusinessException(TradeErrorCode.VALIDATION_ERROR,
+                    "退款回调金额与退款单金额不一致 refundNo=" + refund.refundNo()
+                            + " callbackAmount=" + notification.amount()
+                            + " refundAmount=" + refund.refundAmount().amount());
+        }
 
-        refund.succeed(notification.channelRefundNo(), payment.refundedAmount(), now,
-                idGenerator.next(EVENT_ID_PREFIX));
-        refundOrderRepository.update(refund);
-        outboxAppender.appendAll(refund.pullEvents());
-        log.info("渠道回调退款成功 refundNo={} paymentNo={}", refund.refundNo(), payment.paymentNo());
+        // 成功推进（金额守恒累加、refund.succeed、事件追加）统一收口到 RefundCompletionService，
+        // 与退款主动查单补偿共用同一实现，重复执行不会重复累加 refunded_amount。
+        refundCompletion.completeSuccess(refund, notification.channelRefundNo(), now);
+        log.info("渠道回调退款成功 refundNo={} paymentNo={}", refund.refundNo(), refund.paymentNo());
     }
 
     private void persistPayment(PaymentOrder payment) {
